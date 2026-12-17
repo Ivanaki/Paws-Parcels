@@ -96,6 +96,14 @@
 
 В настройках указаны сцены Boot, `Assets/MotorHome/Scenes/Core.unity` и `Assets/MotorHome/Scenes/MainMenu.unity`. Их порядок можно проверить в [EditorBuildSettings.asset](Paws-Parcels/ProjectSettings/EditorBuildSettings.asset).
 
+### Сборка WebGL
+
+1. В Unity Hub установите **Web Build Support** для Unity 6000.3.18f1. В редакторе откройте **File → Build Profiles → Web** и нажмите **Switch Platform**.
+2. Выберите **Build → Paws and Parcels → WebGL**. Готовая игра появится в `Paws-Parcels/Builds/WebGL`. Unity соберёт Addressables автоматически. Если появится предложение включить Debug Build Layout, можно выбрать **No**.
+3. Из корня репозитория запустите `node Paws-Parcels/Tools/serve-web.mjs` (Node.js 18+) и откройте [локальную игру](http://127.0.0.1:18473/). Для остановки нажмите Ctrl+C.
+
+Для публикации перенесите на сервер всё содержимое папки WebGL, включая `StreamingAssets`. Шаблон поддерживает распаковку Gzip в браузере. Если сервер задаёт `Content-Encoding: gzip` для `.unityweb`, укажите также `application/wasm` для `.wasm.unityweb` и `application/javascript` для `.js.unityweb`. Отключите повторное сжатие этих файлов. Для MP4 разрешите запросы диапазонов байтов. Сохранения остаются в браузере и привязаны к адресу и папке игры.
+
 ### Управление с клавиатуры
 
 | Действие | Клавиша |

@@ -38,8 +38,46 @@ namespace Game.Root
                 _settingsStateProvider.ResetSettingsState();
             }
             
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _coroutines.StartCoroutine(StartWebGame());
+#else
+            RunGame();
+#endif
+        }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        private IEnumerator StartWebGame()
+        {
+            SceneManager.sceneLoaded += ConfigureWebTerrain;
+            yield return Services.LocalizationService.PreloadWebStrings(_settingsStateProvider.SettingsProxy.LanguageCode.Value);
             RunGame();
         }
+
+        private static void ConfigureWebTerrain(Scene scene, LoadSceneMode mode)
+        {
+            // URP Terrain Lit's add pass exceeds WebGL 2's 16 samplers when
+            // normal and mask maps are both enabled. Keep the diffuse layers.
+            foreach (var terrain in Terrain.activeTerrains)
+            {
+                if (terrain.gameObject.scene != scene)
+                    continue;
+
+                var data = terrain.terrainData;
+                var layers = data.terrainLayers;
+                bool changed = false;
+                foreach (var layer in layers)
+                {
+                    if (!layer || !layer.maskMapTexture)
+                        continue;
+
+                    layer.maskMapTexture = null;
+                    changed = true;
+                }
+                if (changed)
+                    data.terrainLayers = layers;
+            }
+        }
+#endif
         
         private void RunGame()
         {

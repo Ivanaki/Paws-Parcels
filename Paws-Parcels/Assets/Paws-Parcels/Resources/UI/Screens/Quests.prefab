@@ -166,6 +166,7 @@ GameObject:
   - component: {fileID: 3883147107218986227}
   - component: {fileID: 8114038135580407923}
   - component: {fileID: 1538001370508751437}
+  - component: {fileID: 1538001370508874202}
   m_Layer: 5
   m_Name: PutUp (1)
   m_TagString: Untagged
@@ -236,7 +237,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 350352437742667321}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 815a2f3e18895af4bb946ace2c8e96fb, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -258,12 +259,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 00
   m_DirectAudioMutes: 00
   m_ControlledAudioTrackCount: 1
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &1538001370508874202
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 350352437742667321}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: 815a2f3e18895af4bb946ace2c8e96fb, type: 3}
+  _webFile: bookshelf.mp4
 --- !u!1 &536120307591307431
 GameObject:
   m_ObjectHideFlags: 0
@@ -1045,6 +1060,7 @@ GameObject:
   - component: {fileID: 2374133194456345256}
   - component: {fileID: 6528157209253528732}
   - component: {fileID: 2817866424748768081}
+  - component: {fileID: 2817866424748890846}
   m_Layer: 5
   m_Name: Image
   m_TagString: Untagged
@@ -1185,7 +1201,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1364877487660173203}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 57c8edadaefc1ee4c9837b0f11a5c9ef, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -1205,12 +1221,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 
   m_DirectAudioMutes: 
   m_ControlledAudioTrackCount: 0
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &2817866424748890846
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1364877487660173203}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: 57c8edadaefc1ee4c9837b0f11a5c9ef, type: 3}
+  _webFile: glasses.mp4
 --- !u!1 &1448999584368403759
 GameObject:
   m_ObjectHideFlags: 0
@@ -2114,6 +2144,7 @@ GameObject:
   - component: {fileID: 7093992443153037678}
   - component: {fileID: 6558272757030224635}
   - component: {fileID: 3678068776582366550}
+  - component: {fileID: 3678068776582489315}
   m_Layer: 5
   m_Name: Image
   m_TagString: Untagged
@@ -2254,7 +2285,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2830064518898189913}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: d6d2b431bb2b0e841af891a666ece6d4, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -2274,12 +2305,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 
   m_DirectAudioMutes: 
   m_ControlledAudioTrackCount: 0
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &3678068776582489315
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2830064518898189913}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: d6d2b431bb2b0e841af891a666ece6d4, type: 3}
+  _webFile: hat.mp4
 --- !u!1 &2837751606280557617
 GameObject:
   m_ObjectHideFlags: 0
@@ -2429,6 +2474,7 @@ GameObject:
   - component: {fileID: 1771859346324361132}
   - component: {fileID: 722119446040217158}
   - component: {fileID: 210375038284491365}
+  - component: {fileID: 210375038284614130}
   m_Layer: 5
   m_Name: Drift
   m_TagString: Untagged
@@ -2499,7 +2545,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2958042152609398123}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 0386fe3800100624a86e1e3af072847e, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -2521,12 +2567,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 01
   m_DirectAudioMutes: 00
   m_ControlledAudioTrackCount: 1
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &210375038284614130
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2958042152609398123}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: 0386fe3800100624a86e1e3af072847e, type: 3}
+  _webFile: Drift.mp4
 --- !u!1 &3261700827136789654
 GameObject:
   m_ObjectHideFlags: 0
@@ -2677,6 +2737,7 @@ GameObject:
   - component: {fileID: 7549875527751737470}
   - component: {fileID: 7721283684369472931}
   - component: {fileID: 5519403962207475732}
+  - component: {fileID: 5519403962207598497}
   m_Layer: 5
   m_Name: PutUp
   m_TagString: Untagged
@@ -2747,7 +2808,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3644209052694770712}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: 8be01425f46d61d428c9c173128e6c02, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -2769,12 +2830,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 00
   m_DirectAudioMutes: 00
   m_ControlledAudioTrackCount: 1
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &5519403962207598497
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3644209052694770712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: 8be01425f46d61d428c9c173128e6c02, type: 3}
+  _webFile: put_up.mp4
 --- !u!1 &3839734888218480731
 GameObject:
   m_ObjectHideFlags: 0
@@ -6293,6 +6368,7 @@ GameObject:
   - component: {fileID: 4032192774690439074}
   - component: {fileID: 6756851629390853745}
   - component: {fileID: 8032402194114977182}
+  - component: {fileID: 8032402194115099947}
   m_Layer: 5
   m_Name: Image
   m_TagString: Untagged
@@ -6433,7 +6509,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8043461288993813832}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: dadce92be3361d5448d09758ef910c8a, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -6453,12 +6529,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 
   m_DirectAudioMutes: 
   m_ControlledAudioTrackCount: 0
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &8032402194115099947
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8043461288993813832}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: dadce92be3361d5448d09758ef910c8a, type: 3}
+  _webFile: red cap.mp4
 --- !u!1 &8350557616854988564
 GameObject:
   m_ObjectHideFlags: 0
@@ -6706,6 +6796,7 @@ GameObject:
   - component: {fileID: 7447163811236734385}
   - component: {fileID: 2684569510647363003}
   - component: {fileID: 3614441338943810982}
+  - component: {fileID: 3614441338943933747}
   m_Layer: 5
   m_Name: Image
   m_TagString: Untagged
@@ -6846,7 +6937,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8573592205631280375}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: f3a628178467494429496b72b6c97cd5, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -6866,12 +6957,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 
   m_DirectAudioMutes: 
   m_ControlledAudioTrackCount: 0
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &3614441338943933747
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8573592205631280375}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: f3a628178467494429496b72b6c97cd5, type: 3}
+  _webFile: The cap.mp4
 --- !u!1 &8690116968221816777
 GameObject:
   m_ObjectHideFlags: 0

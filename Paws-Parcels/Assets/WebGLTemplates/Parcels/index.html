@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paws &amp; Parcels</title>
+  <link rel="icon" href="logo.png">
+  <style>
+    body { margin: 0; background: #182b36; color: #fff3dc; font: 16px system-ui, sans-serif; }
+    main { height: 100dvh; display: grid; place-items: center; }
+    canvas { width: min(100vw, 177.7778dvh); aspect-ratio: 16 / 9; height: auto; outline: none; }
+    section { position: absolute; text-align: center; width: min(80vw, 420px); }
+    img { display: block; margin: auto auto 24px; width: 75%; max-height: 45vh; object-fit: contain; }
+    progress { width: 80%; accent-color: #ffb84c; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="game" tabindex="0" width="1280" height="720" aria-label="Paws &amp; Parcels"></canvas>
+    <section role="status">
+      <img src="logo.png" alt="Paws &amp; Parcels">
+      <progress max="1" value="0" aria-label="Loading"></progress>
+    </section>
+  </main>
+  <script>
+    const canvas = document.querySelector("canvas");
+    const panel = document.querySelector("section");
+    const bar = document.querySelector("progress");
+    function showError(error) {
+      console.error(error);
+      panel.textContent = location.protocol === "file:"
+        ? "Open this game through an HTTP server."
+        : "Could not load the game. Reload the page or try a browser with WebGL 2 enabled.";
+    }
+  </script>
+  <script src="Build/{{{ LOADER_FILENAME }}}" onerror="showError(event)"></script>
+  <script>
+    if (typeof createUnityInstance === "function") {
+      createUnityInstance(canvas, {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#if SYMBOLS_FILENAME
+        symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: 1,
+        autoSyncPersistentDataPath: true
+      }, value => bar.value = value).then(() => {
+        panel.hidden = true;
+        canvas.focus();
+      }).catch(showError);
+    }
+  </script>
+</body>
+</html>

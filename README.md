@@ -96,6 +96,14 @@ This repository contains the **Unity source project**. A downloadable game build
 
 The configured scenes are Boot, `Assets/MotorHome/Scenes/Core.unity` and `Assets/MotorHome/Scenes/MainMenu.unity`. See [EditorBuildSettings.asset](Paws-Parcels/ProjectSettings/EditorBuildSettings.asset) for their order.
 
+### WebGL build
+
+1. Install **Web Build Support** for Unity 6000.3.18f1 in Unity Hub. In the Editor, open **File → Build Profiles → Web** and choose **Switch Platform**.
+2. Select **Build → Paws and Parcels → WebGL**. Unity builds Addressables automatically and writes the game to `Paws-Parcels/Builds/WebGL`. Choose **No** if prompted about the optional Debug Build Layout report.
+3. From the repository root, run `node Paws-Parcels/Tools/serve-web.mjs` (Node.js 18+) and open the [local game](http://127.0.0.1:18473/). Press Ctrl+C to stop the server.
+
+Deploy the entire WebGL folder including `StreamingAssets`. The template supports browser-side Gzip fallback. If serving `.unityweb` with `Content-Encoding: gzip`, set `application/wasm` for `.wasm.unityweb` and `application/javascript` for `.js.unityweb`. Avoid double compression. Enable byte ranges for MP4s. Saves are local to the browser, origin and game directory.
+
 ### Keyboard controls
 
 | Action | Key |

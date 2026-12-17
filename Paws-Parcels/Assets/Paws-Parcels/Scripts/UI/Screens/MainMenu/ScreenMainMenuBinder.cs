@@ -16,7 +16,11 @@ namespace UI.Screens.MainMenu
             _buttonOpenLoadMenu.onClick.AddListener(OnButtonOpenLoadMenuClicked);
             _buttonNewGame.onClick.AddListener(OnButtonNewGameClicked);
             _buttonOpenSettings.onClick.AddListener(OnButtonOpenSettingsClicked);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            _buttonQuit.gameObject.SetActive(false);
+#else
             _buttonQuit.onClick.AddListener(OnButtonQuitClicked);
+#endif
         }
 
         private void OnDisable()
