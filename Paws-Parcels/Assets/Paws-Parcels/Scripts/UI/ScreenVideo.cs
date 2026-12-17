@@ -46,10 +46,43 @@ namespace UI.Editor
             foreach (var file in Directory.GetFiles(root + "Art/Videos", "*.mp4"))
                 AddVideo(file);
             foreach (var file in Directory.GetFiles(root + "VideoLerning", "*.mp4"))
-                AddVideo(file);
+                AddVideo(EncodeTutorial(file));
 
             void AddVideo(string file) =>
                 context.AddAdditionalPathToStreamingAssets(file, "Videos/" + Path.GetFileName(file));
+        }
+
+        private static string EncodeTutorial(string source)
+        {
+            const string cache = "Library/WebTutorials";
+            Directory.CreateDirectory(cache);
+            var output = Path.Combine(cache, Path.GetFileName(source));
+            if (File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(source))
+                return output;
+
+            var encoder = System.Environment.GetEnvironmentVariable("FFMPEG_PATH");
+            if (string.IsNullOrEmpty(encoder))
+                encoder = File.Exists(@"C:\ffmpeg\bin\ffmpeg.exe") ? @"C:\ffmpeg\bin\ffmpeg.exe" : "ffmpeg";
+
+            var temp = output + ".tmp.mp4";
+            var info = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = encoder,
+                Arguments = $"-nostdin -loglevel error -y -i \"{source}\" -vf scale=-2:540 " +
+                    "-c:v libx264 -preset medium -crf 26 -maxrate 1400k -bufsize 2800k " +
+                    $"-pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart \"{temp}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (var process = System.Diagnostics.Process.Start(info))
+            {
+                process.WaitForExit();
+                if (process.ExitCode != 0)
+                    throw new BuildFailedException($"FFmpeg failed to encode {source}");
+            }
+            File.Copy(temp, output, true);
+            File.Delete(temp);
+            return output;
         }
     }
 }

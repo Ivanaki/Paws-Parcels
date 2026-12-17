@@ -98,11 +98,13 @@ The configured scenes are Boot, `Assets/MotorHome/Scenes/Core.unity` and `Assets
 
 ### WebGL build
 
+The build requires FFmpeg with libx264. Add it to `PATH` or set `FFMPEG_PATH` to the executable before starting Unity. Tutorial clips are encoded at 540p, cached in `Library/WebTutorials` and fetched when the tutorial opens.
+
 1. Install **Web Build Support** for Unity 6000.3.18f1 in Unity Hub. In the Editor, open **File → Build Profiles → Web** and choose **Switch Platform**.
 2. Select **Build → Paws and Parcels → WebGL**. Unity builds Addressables automatically and writes the game to `Paws-Parcels/Builds/WebGL`. Choose **No** if prompted about the optional Debug Build Layout report.
 3. From the repository root, run `node Paws-Parcels/Tools/serve-web.mjs` (Node.js 18+) and open the [local game](http://127.0.0.1:18473/). Press Ctrl+C to stop the server.
 
-Deploy the entire WebGL folder including `StreamingAssets`. The template supports browser-side Gzip fallback. If serving `.unityweb` with `Content-Encoding: gzip`, set `application/wasm` for `.wasm.unityweb` and `application/javascript` for `.js.unityweb`. Avoid double compression. Enable byte ranges for MP4s. Saves are local to the browser, origin and game directory.
+Deploy the entire WebGL folder including `StreamingAssets`. The template supports browser-side Brotli fallback. If serving `.unityweb` with `Content-Encoding: br`, set `application/wasm` for `.wasm.unityweb` and `application/javascript` for `.js.unityweb`. Avoid double compression. Enable byte ranges for MP4s. Saves are local to the browser, origin and game directory.
 
 ### Keyboard controls
 

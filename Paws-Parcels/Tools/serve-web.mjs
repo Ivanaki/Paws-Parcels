@@ -1,4 +1,4 @@
-// Local preview for the WebGL build, including native gzip and MP4 seeking.
+// Local preview for the WebGL build, including native Brotli and MP4 seeking.
 import { createServer } from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
@@ -25,10 +25,10 @@ createServer((req, res) => {
   const file = statSync(path, { throwIfNoEntry: false });
   if (!file?.isFile()) return res.writeHead(404).end();
 
-  const gzip = path.endsWith('.unityweb') || path.endsWith('.gz');
-  const ext = extname(gzip ? path.slice(0, -extname(path).length) : path);
+  const brotli = path.endsWith('.unityweb') || path.endsWith('.br');
+  const ext = extname(brotli ? path.slice(0, -extname(path).length) : path);
   res.setHeader('Content-Type', types[ext] || 'application/octet-stream');
-  if (gzip) res.setHeader('Content-Encoding', 'gzip');
+  if (brotli) res.setHeader('Content-Encoding', 'br');
   res.setHeader('Cache-Control', 'no-cache');
   let start = 0, end = file.size - 1;
   if (ext === '.mp4') {

@@ -98,11 +98,13 @@
 
 ### Сборка WebGL
 
+Для сборки нужен FFmpeg с libx264. Добавьте его в `PATH` или укажите путь к исполняемому файлу в `FFMPEG_PATH` до запуска Unity. Обучающие видео конвертируются в 540p и кешируются в `Library/WebTutorials`. Браузер загружает их при открытии подсказки.
+
 1. В Unity Hub установите **Web Build Support** для Unity 6000.3.18f1. В редакторе откройте **File → Build Profiles → Web** и нажмите **Switch Platform**.
 2. Выберите **Build → Paws and Parcels → WebGL**. Готовая игра появится в `Paws-Parcels/Builds/WebGL`. Unity соберёт Addressables автоматически. Если появится предложение включить Debug Build Layout, можно выбрать **No**.
 3. Из корня репозитория запустите `node Paws-Parcels/Tools/serve-web.mjs` (Node.js 18+) и откройте [локальную игру](http://127.0.0.1:18473/). Для остановки нажмите Ctrl+C.
 
-Для публикации перенесите на сервер всё содержимое папки WebGL, включая `StreamingAssets`. Шаблон поддерживает распаковку Gzip в браузере. Если сервер задаёт `Content-Encoding: gzip` для `.unityweb`, укажите также `application/wasm` для `.wasm.unityweb` и `application/javascript` для `.js.unityweb`. Отключите повторное сжатие этих файлов. Для MP4 разрешите запросы диапазонов байтов. Сохранения остаются в браузере и привязаны к адресу и папке игры.
+Для публикации перенесите на сервер всё содержимое папки WebGL, включая `StreamingAssets`. Шаблон поддерживает распаковку Brotli в браузере. Если сервер задаёт `Content-Encoding: br` для `.unityweb`, укажите также `application/wasm` для `.wasm.unityweb` и `application/javascript` для `.js.unityweb`. Отключите повторное сжатие этих файлов. Для MP4 разрешите запросы диапазонов байтов. Сохранения остаются в браузере и привязаны к адресу и папке игры.
 
 ### Управление с клавиатуры
 
