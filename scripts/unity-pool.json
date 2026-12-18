@@ -1,0 +1,21 @@
+{
+  "project": "Paws-Parcels",
+  "prefix": "paws-agent",
+  "pipeline": "1.1.0",
+  "target": "WebGL",
+  "remote": "origin",
+  "base": "main",
+  "lowMiB": 4096,
+  "workers": 2,
+  "standby": 0,
+  "idleMs": 10000,
+  "jobs": 4,
+  "generatedSettings": ["4b9d6e3eedb35179179eef0f8ae500f37a447a7d", "8ad53116339e93637497e763cb66587cbd1cc040"],
+  "orphanMeta": [
+    "Assets/Resources/Plugins/Zenject/OptionalExtras/AutoMocking.zip.meta",
+    "Assets/Resources/Plugins/Zenject/OptionalExtras/AutoSubstitute.zip.meta",
+    "Assets/Resources/Plugins/Zenject/OptionalExtras/ReflectionBaking/Zenject-ReflectionBaking.csproj.meta",
+    "Assets/Resources/Plugins/Zenject/OptionalExtras/Signals/Zenject-Signals.csproj.meta",
+    "Assets/Resources/Plugins/Zenject/Source/Zenject.csproj.meta"
+  ]
+}
