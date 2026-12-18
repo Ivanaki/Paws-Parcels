@@ -1,4 +1,5 @@
-"""Two persistent Unity worktrees. Windows, Python 3.11+, psutil."""
+"""Three shared Editor positions, including the user. Windows, Python 3.11+, psutil."""
+import _winapi
 import argparse
 import ctypes as ct
 from ctypes import wintypes as wt
@@ -23,6 +24,7 @@ def git(root, *args):
 
 COMMON = Path(git(HERE, 'rev-parse', '--path-format=absolute', '--git-common-dir'))
 MAIN = Path(git(HERE, 'worktree', 'list', '--porcelain').splitlines()[0][9:])
+SLOTS = ('1', '2', '3')
 STATE = COMMON / 'unity-pool.json'
 SCOPE = 'Local\\unity-' + hashlib.sha256(str(COMMON).lower().encode()).hexdigest()[:24]
 K = ct.WinDLL('kernel32', use_last_error=True)
@@ -167,12 +169,42 @@ def clean(n):
     require(not dirty, 'Review worktree changes first:\n' + dirty[:1500])
 
 
+def capacity():
+    main = list(editors(MAIN / CFG['project']))
+    return len(SLOTS) - bool(main), main
+
+
+def wait_for_change(processes):
+    # Wait on the actual Unity processes as well as release/unlock. The user
+    # closing Unity does not go through the dispatcher and cannot signal it.
+    handles = [changed]
+    try:
+        for proc in processes:
+            try:
+                handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, proc.pid)
+            except OSError as exc:
+                if exc.winerror == 87:  # exited before OpenProcess
+                    return
+                raise
+            handles.append(handle)
+            if not proc.is_running():  # PID may already have been reused
+                return
+        _winapi.WaitForMultipleObjects(handles, False, _winapi.INFINITE)
+    finally:
+        for handle in handles[1:]:
+            _winapi.CloseHandle(handle)
+
+
 def acquire(state, args):
     branch = 'codex/' + args.task
     require(re.fullmatch('[a-z0-9][a-z0-9-]{0,62}', args.task), 'Use a short lower-case slug')
     require(all(v['branch'] != branch for v in state.values()), 'Task already leased')
+    limit, main = capacity()
+    if len(state) >= limit:
+        args.wait_for = main
+        return False
     unmanaged = []
-    for n in ('1', '2'):
+    for n in SLOTS:
         if n in state:
             continue
         root = checkout(n)
@@ -205,7 +237,6 @@ def asset(n, path):
 
 
 def launch(n, entry, focus):
-    offline(n)
     p = project(n)
     version = (p/'ProjectSettings/ProjectVersion.txt').read_text().splitlines()[0].split()[1]
     exe = Path(os.environ.get('UNITY_HUB_EDITORS', r'C:\Program Files\Unity\Hub\Editor')) / version / 'Editor/Unity.exe'
@@ -248,7 +279,7 @@ def launch(n, entry, focus):
 def memory():
     available = psutil.virtual_memory().available >> 20
     print('Available MiB', available, 'LOW' if available < CFG['lowMiB'] else 'OK')
-    for path in [MAIN/CFG['project'], project(1), project(2)]:
+    for path in [MAIN/CFG['project'], *(project(n) for n in SLOTS)]:
         for proc in editors(path):
             total = commit = 0
             for child in [proc] + proc.children(recursive=True):
@@ -262,7 +293,9 @@ def memory():
 
 def perform(state, args):
     if args.action == 'status':
-        for n in ('1','2'):
+        limit, main = capacity()
+        print('Main PID:', [p.pid for p in main], 'Agent leases:', len(state), 'Limit:', limit)
+        for n in SLOTS:
             entry = state.get(n, {})
             print(n, project(n), [p.pid for p in editors(project(n))],
                   {k:v for k,v in entry.items() if k != 'key'})
@@ -282,6 +315,13 @@ def perform(state, args):
             require(other == n or not overlap, f'Already reserved by {other}: {overlap}')
         entry['files'] = sorted(files.union(entry['files']))
     elif args.action == 'open':
+        # Main may have reopened after take, even while all three leases exist.
+        offline(n)
+        limit, main = capacity()
+        others = [p for i in SLOTS if i != n for p in editors(project(i))]
+        if len(others) >= limit:
+            args.wait_for = main + others
+            return False
         launch(n, entry, args.focus)
     elif args.action == 'review':
         entry['phase'] = 'review'
@@ -341,7 +381,7 @@ def main():
                 return
             K.ResetEvent(changed)
         print('Waiting for release...', flush=True)
-        require(K.WaitForSingleObject(changed, -1) == 0, 'Wait failed')
+        wait_for_change(getattr(args, 'wait_for', []))
 
 
 if __name__ == '__main__':

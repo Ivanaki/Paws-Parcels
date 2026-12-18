@@ -1,5 +1,7 @@
 """Safe tests for the dispatcher. No live Editor, repository writes or remote calls."""
 import argparse
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -14,7 +16,7 @@ class PoolTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
-        mock = patch.multiple(pool, STATE=root/'pool.json', checkout=lambda n: root/n,
+        mock = patch.multiple(pool, STATE=root/'pool.json', checkout=lambda n: root/str(n),
                               verify=lambda n: None, git=lambda *a: 'codex/one')
         mock.start()
         self.addCleanup(mock.stop)
@@ -24,8 +26,39 @@ class PoolTests(unittest.TestCase):
     def perform(self, action, **args):
         return pool.perform(self.state, argparse.Namespace(action=action, key='1', **args))
 
-    def test_limit(self):
+    @patch.object(pool, 'editors', return_value=[object()])
+    def test_main_open(self, _):
         self.assertFalse(self.perform('take', task='three'))
+
+    @patch.object(pool, 'editors', return_value=[])
+    @patch.object(pool, 'clean')
+    def test_main_closed(self, *_):
+        pool.checkout('3').mkdir()
+        with patch.object(pool, 'git', return_value=''), patch.object(pool, 'save'), patch('builtins.print'):
+            self.assertTrue(self.perform('take', task='three', start='HEAD', resume=False))
+            self.assertEqual(self.state['3']['branch'], 'codex/three')
+            self.assertFalse(self.perform('take', task='four'))
+
+    def test_main_reopened(self):
+        self.state['3'] = dict(key='3', files=[], branch='codex/three')
+        with patch.object(pool, 'offline'), patch.object(pool, 'editors', return_value=[object()]), \
+                patch.object(pool, 'launch') as launch:
+            self.assertFalse(self.perform('open', focus=None))
+            launch.assert_not_called()
+
+    def test_wakes_when_process_exits(self):
+        event = pool.K.CreateEventW(None, True, False, None)
+        with patch.object(pool, 'changed', event), subprocess.Popen(
+                [sys.executable, '-c', 'import time; time.sleep(.25)']) as child:
+            timer = threading.Timer(3, pool.K.SetEvent, [event])
+            timer.start()
+            try:
+                pool.wait_for_change([pool.psutil.Process(child.pid)])
+                self.assertIsNotNone(child.poll())
+                self.assertEqual(pool.K.WaitForSingleObject(event, 0), 258)
+            finally:
+                timer.cancel()
+                pool._winapi.CloseHandle(event)
 
     def test_lock(self):
         self.state['2']['files'] = ['assets/hero.prefab']
