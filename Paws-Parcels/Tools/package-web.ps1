@@ -18,10 +18,15 @@ Copy-Item -LiteralPath $source -Destination $release -Recurse
 $video = "$release/StreamingAssets/Videos/LoadingScreenFullHD.mp4"
 & $encoder -nostdin -loglevel error -y -stream_loop 5 -i "$project/Assets/Paws-Parcels/Art/AllUi/LoadingScreen/LoadingScreenFullHD.mp4" -vf scale=-2:540 -c:v libx264 -preset slow -crf 27 -maxrate 1400k -bufsize 2800k -pix_fmt yuv420p -movflags +faststart $video
 if ($LASTEXITCODE) { throw 'Loading video encoding failed.' }
+# The menu uses Letters. Count the entire stream even if Chrome only fetches part.
+$menuTrack = 'StreamingAssets/Music/Letters-_Day_.mp3'
+& $encoder -nostdin -loglevel error -y -i "$source/$menuTrack" -map 0:a:0 -b:a 80k "$release/$menuTrack"
+if ($LASTEXITCODE) { throw 'Menu music encoding failed.' }
+$musicBudget = (Get-Item "$release/$menuTrack").Length
 $initial = Get-ChildItem $release -Recurse -File | Where-Object {
-    $_.Name -notlike '*scenes_all*.bundle' -and ($_.Extension -ne '.mp4' -or $_.Name -eq 'LoadingScreenFullHD.mp4')
+    $_.Name -notlike '*scenes_all*.bundle' -and $_.Extension -ne '.mp3' -and ($_.Extension -ne '.mp4' -or $_.Name -eq 'LoadingScreenFullHD.mp4')
 }
-$bytes = ($initial | Measure-Object Length -Sum).Sum
+$bytes = ($initial | Measure-Object Length -Sum).Sum + $musicBudget
 if ($bytes -gt 35000000) { throw "Startup assets exceed 35 MB ($bytes bytes)." }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($release, "$release.zip")

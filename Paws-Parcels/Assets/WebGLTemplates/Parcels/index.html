@@ -8,7 +8,8 @@
   <style>
     body { margin: 0; background: #182b36; color: #fff3dc; font: 16px system-ui, sans-serif; }
     main { height: 100dvh; display: grid; place-items: center; }
-    canvas { width: min(100vw, 177.7778dvh); aspect-ratio: 16 / 9; height: auto; outline: none; }
+    canvas, #loading-video { width: min(100vw, 177.7778dvh); aspect-ratio: 16 / 9; height: auto; outline: none; }
+    #loading-video { position: absolute; background: #182b36; }
     section { position: absolute; text-align: center; width: min(80vw, 420px); }
     img { display: block; margin: auto auto 24px; width: 75%; max-height: 45vh; object-fit: contain; }
     progress { width: 80%; accent-color: #ffb84c; }
@@ -17,6 +18,8 @@
 <body>
   <main>
     <canvas id="game" tabindex="0" width="1280" height="720" aria-label="Paws &amp; Parcels"></canvas>
+    <video id="loading-video" hidden muted playsinline loop preload="auto"
+           src="StreamingAssets/Videos/LoadingScreenFullHD.mp4" aria-label="Loading"></video>
     <section role="status">
       <img src="logo.png" alt="Paws &amp; Parcels">
       <progress max="1" value="0" aria-label="Loading"></progress>
@@ -47,9 +50,27 @@
         companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
         productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
         productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        // Avoid cloning the scene response into UnityCache during the load peak.
+        // Hashed scene files still use the browser's normal HTTP cache.
+        cacheControl: url => {
+          if (url.includes("_scenes_all_")) return "no-store";
+          return url.endsWith(".data.unityweb") || url.includes(".bundle")
+            ? "must-revalidate" : "no-store";
+        },
         devicePixelRatio: 1,
         autoSyncPersistentDataPath: true
-      }, value => bar.value = value).then(() => {
+      }, value => bar.value = value).then(instance => {
+        // Unity 6.3 keeps the downloaded Wasm bytes in both Module and a closure.
+        // This single-threaded player has already instantiated the module.
+        const binary = instance.Module?.wasmBinary;
+        if (binary instanceof Uint8Array && binary.byteLength &&
+            binary.buffer !== instance.Module.HEAPU8?.buffer && binary.buffer.transfer) {
+          try {
+            binary.buffer.transfer(0);
+          } catch (error) {
+            console.warn("Could not release the WebAssembly download", error);
+          }
+        }
         panel.hidden = true;
         canvas.focus();
       }).catch(showError);

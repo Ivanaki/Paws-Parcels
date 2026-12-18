@@ -25,6 +25,8 @@ public static class ParcelsWebBuild
             !scenes.Contains(CorePath))
             throw new BuildFailedException("Enable Boot first, plus MainMenu and Core in the scene list.");
 
+        // Avoid the editor's BuildTimes default, which produces much larger Wasm code.
+        var optimization = UnityEditor.WebGL.UserBuildSettings.codeOptimization;
         // Keep the normal scene list for desktop builds and editor play mode.
         var original = EditorBuildSettings.scenes;
         var settings = AddressableAssetSettingsDefaultObject.Settings;
@@ -33,6 +35,7 @@ public static class ParcelsWebBuild
             throw new BuildFailedException("Expected Addressables settings with Core in the built-in scene list.");
         try
         {
+            UnityEditor.WebGL.UserBuildSettings.codeOptimization = UnityEditor.WebGL.WasmCodeOptimization.DiskSize;
             BuildingWebContent = true;
             EditorBuildSettings.scenes = original.Where(scene => scene.path != CorePath).ToArray();
             settings.CreateOrMoveEntry(guid, settings.DefaultGroup).address = Game.Root.Scenes.CORE;
@@ -51,6 +54,7 @@ public static class ParcelsWebBuild
         }
         finally
         {
+            UnityEditor.WebGL.UserBuildSettings.codeOptimization = optimization;
             BuildingWebContent = false;
             settings.RemoveAssetEntry(guid);
             EditorBuildSettings.scenes = original;
@@ -105,5 +109,19 @@ public sealed class WebRoadMaterials : IProcessSceneWithReport
         }
         if (roads.Count > 0)
             Debug.Log($"WebGL: replaced {roads.Count} road materials in {scene.name}");
+    }
+}
+
+// Use the source MP3s for streaming. Imported clips provide playlist metadata
+// only on WebGL and must have Preload Audio Data disabled.
+internal sealed class WebMusicBuildProcessor : BuildPlayerProcessor
+{
+    public override void PrepareForBuild(BuildPlayerContext context)
+    {
+        if (context.BuildPlayerOptions.target != BuildTarget.WebGL)
+            return;
+
+        foreach (var file in System.IO.Directory.GetFiles("Assets/Paws-Parcels/Audio/Music", "*.mp3"))
+            context.AddAdditionalPathToStreamingAssets(file, "Music/" + System.IO.Path.GetFileName(file));
     }
 }

@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../Builds/WebGL/', import.meta.url));
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript',
   '.wasm': 'application/wasm', '.json': 'application/json',
-  '.png': 'image/png', '.mp4': 'video/mp4',
+  '.png': 'image/png', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
 };
 statSync(root + 'index.html');
 
@@ -31,7 +31,7 @@ createServer((req, res) => {
   if (brotli) res.setHeader('Content-Encoding', 'br');
   res.setHeader('Cache-Control', 'no-cache');
   let start = 0, end = file.size - 1;
-  if (ext === '.mp4') {
+  if (ext === '.mp4' || ext === '.mp3') {
     res.setHeader('Accept-Ranges', 'bytes');
     const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
     if (range) {

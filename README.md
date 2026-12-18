@@ -104,11 +104,13 @@ The build requires FFmpeg with libx264. Add it to `PATH` or set `FFMPEG_PATH` to
 2. Select **Build → Paws and Parcels → WebGL**. Unity builds Addressables automatically and writes the game to `Paws-Parcels/Builds/WebGL`. Choose **No** if prompted about the optional Debug Build Layout report.
 3. From the repository root, run `node Paws-Parcels/Tools/serve-web.mjs` (Node.js 18+) and open the [local game](http://127.0.0.1:18473/). Press Ctrl+C to stop the server.
 
+To measure memory, install Chrome and the Python packages `playwright` and `psutil`. With the server running, run `python Paws-Parcels/Tools/measure-web-memory.py`. The test uses a fresh Chrome profile at 960 × 540, double-clicks to start the game and saves screenshots to `Paws-Parcels/Logs`. It reports each stage’s peak and the median of its final three seconds. USS counts private resident pages of the renderer process. RSS also includes shared pages. For a combined peak on Windows, install `pywin32` and add `--gpu --width 1920`. Each sample combines renderer RAM with dedicated VRAM of the Chrome GPU process. Compare USS + VRAM against 1000 MB for the 1 GB budget. The RSS result also includes shared pages.
+
 Use the project WebGL menu command. It builds Boot and MainMenu into the player and temporarily adds Core to the local Addressables group. The original scene list is restored after the build. Starting a new game or loading a save fetches the map, gameplay screens and playlist. Deploy the catalog and bundles from the same build as the player.
 
 To package a release with a 35 MB startup budget, run `./Paws-Parcels/Tools/package-web.ps1 -Name WebRelease1` in PowerShell from the repository root. Choose a new name each time. This creates a copy under `Paws-Parcels/Builds/WebRelease1`, encodes six cycles of the loading animation, checks startup file sizes and writes a ZIP. Verify the actual transfer through the main menu in a fresh browser session.
 
-Deploy the entire WebGL folder including `StreamingAssets`. The template supports browser-side Brotli fallback. If serving `.unityweb` with `Content-Encoding: br`, set `application/wasm` for `.wasm.unityweb` and `application/javascript` for `.js.unityweb`. Avoid double compression. Enable byte ranges for MP4s. Saves are local to the browser, origin and game directory.
+Deploy the entire WebGL folder including `StreamingAssets`. The template supports browser-side Brotli fallback. If serving `.unityweb` with `Content-Encoding: br`, set `application/wasm` for `.wasm.unityweb` and `application/javascript` for `.js.unityweb`. Avoid double compression. Enable byte ranges for MP4 and MP3 files. The browser streams music from `StreamingAssets/Music`. Add playlist tracks as MP3 files under `Assets/Paws-Parcels/Audio/Music` with Preload Audio Data disabled for WebGL. Saves are local to the browser, origin and game directory.
 
 ### Keyboard controls
 
