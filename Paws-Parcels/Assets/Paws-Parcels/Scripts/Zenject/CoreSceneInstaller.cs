@@ -15,7 +15,7 @@ namespace MotorHome.Scripts.Installers
 {
     public class CoreSceneInstaller : MonoInstaller
     {
-        //[SerializeField] private PlayerEmpty _playerEmpty;
+        [SerializeField] private AudioClip[] _musicTracks;
         
         public override void InstallBindings()
         {
@@ -31,7 +31,7 @@ namespace MotorHome.Scripts.Installers
             //инпут с клавиатуры и мышки, можно считать это тоже ViewModelsContainer
             Container.BindInterfacesTo<CoreUIController>().AsSingle().NonLazy();
             Container.BindInterfacesTo<PlayerInputCore>().AsSingle().NonLazy();
-            Container.BindInterfacesTo<GameplayMusicService>().AsSingle().NonLazy();
+            Container.BindInterfacesTo<GameplayMusicService>().AsSingle().WithArguments<AudioClip[]>(_musicTracks).NonLazy();
             
             Container.BindInterfacesAndSelfTo<InputsCoreService>().AsSingle().NonLazy();
             Container.BindInterfacesAndSelfTo<HintsService>().AsSingle().NonLazy();

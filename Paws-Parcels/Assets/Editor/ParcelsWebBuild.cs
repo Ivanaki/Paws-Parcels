@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -8,6 +9,9 @@ using UnityEngine.SceneManagement;
 
 public static class ParcelsWebBuild
 {
+    private const string CorePath = "Assets/MotorHome/Scenes/Core.unity";
+    internal static bool BuildingWebContent { get; private set; }
+
     [MenuItem("Build/Paws and Parcels/WebGL")]
     public static void Build()
     {
@@ -18,33 +22,54 @@ public static class ParcelsWebBuild
             .Select(scene => scene.path).ToArray();
         if (scenes.FirstOrDefault() != "Assets/Paws-Parcels/Scenes/Boot.unity" ||
             !scenes.Contains("Assets/MotorHome/Scenes/MainMenu.unity") ||
-            !scenes.Contains("Assets/MotorHome/Scenes/Core.unity"))
+            !scenes.Contains(CorePath))
             throw new BuildFailedException("Enable Boot first, plus MainMenu and Core in the scene list.");
 
-        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        // Keep the normal scene list for desktop builds and editor play mode.
+        var original = EditorBuildSettings.scenes;
+        var settings = AddressableAssetSettingsDefaultObject.Settings;
+        var guid = AssetDatabase.AssetPathToGUID(CorePath);
+        if (!settings || settings.FindAssetEntry(guid) != null)
+            throw new BuildFailedException("Expected Addressables settings with Core in the built-in scene list.");
+        try
         {
-            scenes = scenes,
-            locationPathName = "Builds/WebGL",
-            target = BuildTarget.WebGL,
-            options = BuildOptions.None
-        });
-        if (report.summary.result != BuildResult.Succeeded)
-            throw new BuildFailedException($"WebGL build {report.summary.result}: {report.summary.totalErrors} errors");
+            BuildingWebContent = true;
+            EditorBuildSettings.scenes = original.Where(scene => scene.path != CorePath).ToArray();
+            settings.CreateOrMoveEntry(guid, settings.DefaultGroup).address = Game.Root.Scenes.CORE;
+            AssetDatabase.SaveAssets();
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes.Where(path => path != CorePath).ToArray(),
+                locationPathName = "Builds/WebGL",
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+                throw new BuildFailedException($"WebGL build {report.summary.result}: {report.summary.totalErrors} errors");
 
-        Debug.Log($"WebGL build complete: {report.summary.outputPath} ({report.summary.totalSize:N0} bytes)");
+            Debug.Log($"WebGL build complete: {report.summary.outputPath} ({report.summary.totalSize:N0} bytes)");
+        }
+        finally
+        {
+            BuildingWebContent = false;
+            settings.RemoveAssetEntry(guid);
+            EditorBuildSettings.scenes = original;
+            AssetDatabase.SaveAssets();
+        }
     }
 }
 
 // EasyRoads uses shader model 4.5. Replace only the build's scene materials,
 // leaving the original scenes and plugin assets intact.
-[BuildCallbackVersion(1)]
+[BuildCallbackVersion(2)]
 public sealed class WebRoadMaterials : IProcessSceneWithReport
 {
     public int callbackOrder => 0;
 
     public void OnProcessScene(Scene scene, BuildReport report)
     {
-        if (report == null || report.summary.platform != BuildTarget.WebGL)
+        // Addressables processes scene bundles without a player build report.
+        if (report == null ? !ParcelsWebBuild.BuildingWebContent : report.summary.platform != BuildTarget.WebGL)
             return;
 
         var roads = new Dictionary<Material, Material>();

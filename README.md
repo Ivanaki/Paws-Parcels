@@ -104,6 +104,10 @@ The build requires FFmpeg with libx264. Add it to `PATH` or set `FFMPEG_PATH` to
 2. Select **Build → Paws and Parcels → WebGL**. Unity builds Addressables automatically and writes the game to `Paws-Parcels/Builds/WebGL`. Choose **No** if prompted about the optional Debug Build Layout report.
 3. From the repository root, run `node Paws-Parcels/Tools/serve-web.mjs` (Node.js 18+) and open the [local game](http://127.0.0.1:18473/). Press Ctrl+C to stop the server.
 
+Use the project WebGL menu command. It builds Boot and MainMenu into the player and temporarily adds Core to the local Addressables group. The original scene list is restored after the build. Starting a new game or loading a save fetches the map, gameplay screens and playlist. Deploy the catalog and bundles from the same build as the player.
+
+To package a release with a 35 MB startup budget, run `./Paws-Parcels/Tools/package-web.ps1 -Name WebRelease1` in PowerShell from the repository root. Choose a new name each time. This creates a copy under `Paws-Parcels/Builds/WebRelease1`, encodes six cycles of the loading animation, checks startup file sizes and writes a ZIP. Verify the actual transfer through the main menu in a fresh browser session.
+
 Deploy the entire WebGL folder including `StreamingAssets`. The template supports browser-side Brotli fallback. If serving `.unityweb` with `Content-Encoding: br`, set `application/wasm` for `.wasm.unityweb` and `application/javascript` for `.js.unityweb`. Avoid double compression. Enable byte ranges for MP4s. Saves are local to the browser, origin and game directory.
 
 ### Keyboard controls

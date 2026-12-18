@@ -1404,6 +1404,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7521abe183542a488c4e342c64c3fe3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI.MVVM.WindowsContainer
+  _sceneScreens:
+  - {fileID: 5942115197145613669, guid: 6cc61681e632bdb48ab2f966d6af3c3d, type: 3}
+  - {fileID: 2238894255590044270, guid: e275848934748e94aab024410c60edad, type: 3}
+  - {fileID: 2238894255590044270, guid: 01f62611eda0ebf4b9dd46ea57904e73, type: 3}
+  - {fileID: 2238894255590044270, guid: 83c1baf29ad071c4a9a1d6d39fd43b5b, type: 3}
+  - {fileID: 2238894255590044270, guid: fe6c1e731a9462f45970ee831cde272e, type: 3}
+  - {fileID: 2238894255590044270, guid: cd0812689eb523f468822007eab63c5d, type: 3}
   _screensContainer: {fileID: 1648621908091641607}
   _popupsContainer: {fileID: 6503850832492281655}
 --- !u!1 &7425500902390822060

@@ -6,6 +6,7 @@ namespace UI.MVVM
 {
     public class WindowsContainer : MonoBehaviour
     {
+        [SerializeField] private GameObject[] _sceneScreens = System.Array.Empty<GameObject>();
         [SerializeField] private Transform _screensContainer;
         [SerializeField] private Transform _popupsContainer;
         
@@ -43,7 +44,8 @@ namespace UI.MVVM
             _openedScreenBinder?.Close();
             
             var prefabPath = GetScreenPrefabPath(viewModel);
-            var prefab = Resources.Load<GameObject>(prefabPath);
+            var prefab = System.Array.Find(_sceneScreens, screen => screen && screen.name == viewModel.Id)
+                ?? Resources.Load<GameObject>(prefabPath);
             var createdScreen = _container.InstantiatePrefab(prefab, _screensContainer);
             var binder = createdScreen.GetComponent<IWindowBinder>();
             

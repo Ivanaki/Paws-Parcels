@@ -7,6 +7,10 @@ using R3;
 using UI;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
+#endif
 using Zenject;
 using Object = UnityEngine.Object;
 
@@ -115,6 +119,10 @@ namespace Game.Root
         
         public void ScenesLoad(string sceneName, BaseEnterParams baseEnterParams = null)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (_currentLoadingScene == sceneName)
+                return;
+#endif
             _currentBaseEnterParams = baseEnterParams;
             _currentLoadingScene = sceneName;
             
@@ -150,6 +158,25 @@ namespace Game.Root
             _uiGameView.ShowLoadingScreen();
             
             yield return LoadScene(Scenes.BOOT);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (!Application.CanStreamedLevelBeLoaded(Scenes.CORE))
+            {
+                Debug.Log("WebGL: loading Core via Addressables");
+                var scene = Addressables.LoadSceneAsync(Scenes.CORE, LoadSceneMode.Single);
+                yield return scene;
+                // Single-mode scene changes release the previous Addressable scene.
+                if (scene.IsValid() && scene.Status == AsyncOperationStatus.Failed)
+                {
+                    Debug.LogException(scene.OperationException);
+                    Addressables.Release(scene);
+                    var message = _settingsStateProvider.SettingsProxy.LanguageCode.Value == "ru"
+                        ? "Не удалось загрузить карту. Проверьте подключение и повторите попытку."
+                        : "Could not load the map. Check your connection and try again.";
+                    ScenesLoad(Scenes.MAINMENU, new MainMenuEnterParams(Scenes.BOOT, "Core download failed", true, message));
+                }
+                yield break;
+            }
+#endif
             yield return LoadScene(Scenes.CORE);
             yield return new WaitForSeconds(0.3f);
             //Debug.Log($"Scene {_currentLoadingScene} is loaded");
