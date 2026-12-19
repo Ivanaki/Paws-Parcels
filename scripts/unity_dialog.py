@@ -31,7 +31,7 @@ def editors(path):
                     if not any(x.lower().startswith('assetimportworker') for x in args):
                         yield proc
                     break
-        except psutil.NoSuchProcess:
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
 
 

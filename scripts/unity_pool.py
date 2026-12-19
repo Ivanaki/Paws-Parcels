@@ -6,6 +6,7 @@ from ctypes import wintypes as wt
 from contextlib import contextmanager
 import hashlib
 import json
+import mmap
 import os
 from pathlib import Path
 import re
@@ -30,11 +31,12 @@ SCOPE = 'Local\\unity-' + hashlib.sha256(str(COMMON).lower().encode()).hexdigest
 K = ct.WinDLL('kernel32', use_last_error=True)
 K.CreateMutexW.restype = K.CreateEventW.restype = wt.HANDLE
 K.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
-for fn in (K.ReleaseMutex, K.SetEvent, K.ResetEvent):
+for fn in (K.ReleaseMutex, K.SetEvent):
     fn.argtypes = [wt.HANDLE]
 mutex = K.CreateMutexW(None, False, SCOPE)
-changed = K.CreateEventW(None, True, False, SCOPE + '-changed')
-if not mutex or not changed:
+# All dispatchers share the current event name while any dispatcher is alive.
+generation = mmap.mmap(-1, 16, tagname=SCOPE + '-generation')
+if not mutex:
     raise ct.WinError(ct.get_last_error())
 
 
@@ -52,12 +54,27 @@ def locked():
         K.ReleaseMutex(mutex)
 
 
+def change_event():
+    # Called under the mutex. A late waiter keeps its own handle to the
+    # signalled generation even after new waiters start using the next one.
+    event = K.CreateEventW(None, True, False, SCOPE + '-' + generation[:].hex())
+    if not event:
+        raise ct.WinError(ct.get_last_error())
+    return event
+
+
 def save(state, wake=False):
     tmp = STATE.with_suffix('.tmp')
     tmp.write_text(json.dumps(state, indent=2))
     tmp.replace(STATE)
     if wake:
-        K.SetEvent(changed)
+        event = change_event()
+        try:
+            if not K.SetEvent(event):
+                raise ct.WinError(ct.get_last_error())
+            generation[:] = secrets.token_bytes(16)
+        finally:
+            _winapi.CloseHandle(event)
 
 
 def checkout(n):
@@ -79,7 +96,7 @@ def editors(path):
                     if not any(x.lower().startswith('assetimportworker') for x in args):
                         yield proc
                     break
-        except psutil.NoSuchProcess:
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
 
 
@@ -174,7 +191,7 @@ def capacity():
     return len(SLOTS) - bool(main), main
 
 
-def wait_for_change(processes, timeout=_winapi.INFINITE):
+def wait_for_change(changed, processes, timeout=_winapi.INFINITE):
     # Wait on the actual Unity processes as well as release/unlock. The user
     # closing Unity does not go through the dispatcher and cannot signal it.
     handles = [changed]
@@ -516,11 +533,15 @@ def main():
             # Codex task completion does not signal our Windows event.
             watch = args.action in ('take', 'integrate') and any(
                 v.get('owner') for v in state.values())
-            K.ResetEvent(changed)
-        if not waiting:
-            print('Waiting for release...', flush=True)
-            waiting = True
-        wait_for_change(getattr(args, 'wait_for', []), 15000 if watch else _winapi.INFINITE)
+            event = change_event()
+        try:
+            if not waiting:
+                print('Waiting for release...', flush=True)
+                waiting = True
+            wait_for_change(event, getattr(args, 'wait_for', []),
+                            15000 if watch else _winapi.INFINITE)
+        finally:
+            _winapi.CloseHandle(event)
 
 
 if __name__ == '__main__':

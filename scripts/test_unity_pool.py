@@ -6,7 +6,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import unity_pool as pool
 
@@ -16,7 +16,10 @@ class PoolTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
-        mock = patch.multiple(pool, STATE=root/'pool.json', checkout=lambda n: root/str(n),
+        generation = pool.mmap.mmap(-1, 16)
+        self.addCleanup(generation.close)
+        mock = patch.multiple(pool, SCOPE='Local\\test-' + pool.secrets.token_hex(12),
+                              generation=generation, STATE=root/'pool.json', checkout=lambda n: root/str(n),
                               verify=lambda n: None, git=lambda *a: 'codex/one')
         mock.start()
         self.addCleanup(mock.stop)
@@ -25,6 +28,14 @@ class PoolTests(unittest.TestCase):
 
     def perform(self, action, **args):
         return pool.perform(self.state, argparse.Namespace(action=action, key='1', **args))
+
+    def test_skip_inaccessible_editor(self):
+        project = Path.cwd()
+        denied, accessible = [Mock(info={'name': 'Unity.exe'}) for _ in range(2)]
+        denied.cmdline.side_effect = pool.psutil.AccessDenied(123)
+        accessible.cmdline.return_value = ['Unity.exe', '-projectPath', str(project)]
+        with patch.object(pool.psutil, 'process_iter', return_value=[denied, accessible]):
+            self.assertEqual(list(pool.editors(project)), [accessible])
 
     @patch.object(pool, 'editors', return_value=[object()])
     def test_main_open(self, _):
@@ -163,12 +174,12 @@ class PoolTests(unittest.TestCase):
 
     def test_wakes_when_process_exits(self):
         event = pool.K.CreateEventW(None, True, False, None)
-        with patch.object(pool, 'changed', event), subprocess.Popen(
+        with subprocess.Popen(
                 [sys.executable, '-c', 'import time; time.sleep(.25)']) as child:
             timer = threading.Timer(3, pool.K.SetEvent, [event])
             timer.start()
             try:
-                pool.wait_for_change([pool.psutil.Process(child.pid)])
+                pool.wait_for_change(event, [pool.psutil.Process(child.pid)])
                 self.assertIsNotNone(child.poll())
                 self.assertEqual(pool.K.WaitForSingleObject(event, 0), 258)
             finally:
@@ -206,19 +217,24 @@ class PoolTests(unittest.TestCase):
             self.perform('review', text=True)
 
     def test_event(self):
-        # Use a private event. Do not disturb live agents.
-        event = pool.K.CreateEventW(None, True, False, None)
-        with patch.object(pool, 'changed', event):
-            result = []
-            t = threading.Thread(target=lambda: result.append(pool.K.WaitForSingleObject(event, 2000)))
-            t.start()
-            with patch.object(pool, 'git', side_effect=['codex/one', '', '', 'abc123']):
-                self.perform('review', text=True)
-            self.assertEqual(self.state['1']['review_head'], 'abc123')
-            self.assertEqual(pool.K.WaitForSingleObject(event, 0), 258)
-            self.perform('unlock')
-            t.join()
-            self.assertEqual(result, [0])
+        first = pool.change_event()
+        self.addCleanup(pool._winapi.CloseHandle, first)
+        second = pool.change_event()
+        self.addCleanup(pool._winapi.CloseHandle, second)
+        with patch.object(pool, 'git', side_effect=['codex/one', '', '', 'abc123']):
+            self.perform('review', text=True)
+        self.assertEqual(self.state['1']['review_head'], 'abc123')
+        self.assertEqual(pool.K.WaitForSingleObject(first, 0), 258)
+        self.perform('unlock')
+
+        # Another command starts waiting before either older waiter runs.
+        later = pool.change_event()
+        self.addCleanup(pool._winapi.CloseHandle, later)
+        self.assertEqual(pool.K.WaitForSingleObject(later, 0), 258)
+        self.assertEqual(pool.K.WaitForSingleObject(first, 0), 0)
+        self.assertEqual(pool.K.WaitForSingleObject(second, 0), 0)
+        pool.save(self.state, wake=True)
+        self.assertEqual(pool.K.WaitForSingleObject(later, 0), 0)
 
 
 if __name__ == '__main__':

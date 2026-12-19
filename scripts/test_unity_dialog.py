@@ -4,12 +4,20 @@ import subprocess
 import sys
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import unity_dialog as pool
 
 
 class DialogTests(unittest.TestCase):
+    def test_skip_inaccessible_editor(self):
+        project = Path.cwd()
+        denied, accessible = [Mock(info={'name': 'Unity.exe'}) for _ in range(2)]
+        denied.cmdline.side_effect = pool.psutil.AccessDenied(123)
+        accessible.cmdline.return_value = ['Unity.exe', '-projectPath', str(project)]
+        with patch.object(pool.psutil, 'process_iter', return_value=[denied, accessible]):
+            self.assertEqual(list(pool.editors(project)), [accessible])
+
     def test_scope(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(pool, 'git') as git, \
                 patch.object(pool, 'editors') as editors, patch.object(Path, 'home', return_value=Path(tmp)):
