@@ -58,7 +58,9 @@ def report(label, samples):
 
 
 def run(browser, url, width, gpu):
-    page = browser.new_page(viewport={"width": width, "height": round(width * 9 / 16)})
+    context = browser.new_context(viewport={"width": width, "height": round(width * 9 / 16)})
+    context.add_init_script(path=Path(__file__).resolve().with_name("disable-pointer-lock.js"))
+    page = context.new_page()
     session = browser.new_browser_cdp_session()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -91,6 +93,12 @@ def run(browser, url, width, gpu):
         for name in ("menu", "game"):
             index = len(samples)
             if name == "game":
+                if not page.evaluate("""() => {
+                    const stub = window.__pawsPointerLockStub;
+                    return typeof stub === "function" &&
+                        document.querySelector("#game")?.requestPointerLock === stub;
+                }"""):
+                    raise RuntimeError("Pointer lock guard missing. Refusing to click.")
                 page.mouse.dblclick(690 * width / 960, 350 * width / 960, delay=70)
             page.wait_for_function("transitions.length >= " + ("2" if name == "menu" else "4")
                                    + " && transitions.at(-1)", timeout=90000)

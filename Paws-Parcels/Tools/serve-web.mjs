@@ -1,6 +1,6 @@
 // Local preview for the WebGL build, including native Brotli and MP4 seeking.
 import { createServer } from 'node:http';
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +11,12 @@ const types = {
   '.png': 'image/png', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
 };
 statSync(root + 'index.html');
+const guard = readFileSync(new URL('../Tools/disable-pointer-lock.js', import.meta.url), 'utf8');
+const protection = `<script data-cursor-guard>
+if (navigator.webdriver || navigator.userAgent.includes('HeadlessChrome')) {
+${guard}
+}
+</script>`;
 
 createServer((req, res) => {
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
@@ -30,6 +36,15 @@ createServer((req, res) => {
   res.setHeader('Content-Type', types[ext] || 'application/octet-stream');
   if (brotli) res.setHeader('Content-Encoding', 'br');
   res.setHeader('Cache-Control', 'no-cache');
+  // Cover ad hoc automation as well as the bundled Playwright tests.
+  if (ext === '.html' && !brotli) {
+    const html = readFileSync(path, 'utf8');
+    const insertion = /<head\b[^>]*>/i.test(html) ? /<head\b[^>]*>/i : /^\s*(?:<!doctype html>)?/i;
+    const body = html.includes('data-cursor-guard') ? html :
+      html.replace(insertion, prefix => prefix + protection);
+    res.setHeader('Content-Length', Buffer.byteLength(body));
+    return res.end(req.method === 'HEAD' ? undefined : body);
+  }
   let start = 0, end = file.size - 1;
   if (ext === '.mp4' || ext === '.mp3') {
     res.setHeader('Accept-Ranges', 'bytes');
