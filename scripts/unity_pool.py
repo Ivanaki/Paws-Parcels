@@ -174,7 +174,7 @@ def capacity():
     return len(SLOTS) - bool(main), main
 
 
-def wait_for_change(processes):
+def wait_for_change(processes, timeout=_winapi.INFINITE):
     # Wait on the actual Unity processes as well as release/unlock. The user
     # closing Unity does not go through the dispatcher and cannot signal it.
     handles = [changed]
@@ -189,19 +189,102 @@ def wait_for_change(processes):
             handles.append(handle)
             if not proc.is_running():  # PID may already have been reused
                 return
-        _winapi.WaitForMultipleObjects(handles, False, _winapi.INFINITE)
+        _winapi.WaitForMultipleObjects(handles, False, timeout)
     finally:
         for handle in handles[1:]:
             _winapi.CloseHandle(handle)
 
 
+def current_owner():
+    # The PowerShell parent exits after every command. Codex hosts many threads.
+    thread = os.environ.get('CODEX_THREAD_ID', '')
+    if not re.fullmatch(r'[0-9a-fA-F-]{36}', thread):
+        return None
+    home = Path(os.environ.get('CODEX_HOME') or Path.home()/'.codex')
+    try:
+        log, = (home/'sessions').glob(f'*/*/*/rollout-*-{thread}.jsonl')
+        host = next(p for p in psutil.Process().parents() if p.name().lower() == 'codex.exe')
+        return dict(thread=thread, log=str(log), offset=log.stat().st_size,
+                    pid=host.pid, started=host.create_time())
+    except (OSError, psutil.Error, StopIteration, ValueError):
+        return None
+
+
+def owner_status(owner):
+    if not owner:
+        return 'unknown'
+    try:
+        # Only lifecycle events written after take count. A subsequent turn
+        # can resume a task even if the original app process has exited.
+        with Path(owner['log']).open('rb') as stream:
+            if stream.seek(0, 2) < owner['offset']:
+                return 'unknown'
+            stream.seek(owner['offset'])
+            status = None
+            for line in stream:
+                if not line.endswith(b'\n'):
+                    return 'unknown'
+                if b'"event_msg"' not in line[:200]:
+                    continue
+                event = json.loads(line)
+                if event.get('type') != 'event_msg':
+                    continue
+                kind = event['payload']['type']
+                if kind == 'task_started':
+                    status = 'active'
+                elif kind in ('turn_aborted', 'task_complete'):
+                    status = 'stopped'
+            if status:
+                return status
+        try:
+            host = psutil.Process(owner['pid'])
+            return 'active' if host.create_time() == owner['started'] else 'stopped'
+        except psutil.NoSuchProcess:
+            return 'stopped'
+    except (OSError, ValueError, KeyError, TypeError, psutil.Error):
+        return 'unknown'
+
+
+def park(state, n):
+    root = checkout(n)
+    entry = state[n]
+    offline(n)
+    require(git(root, 'branch', '--show-current') == entry['branch'], 'Unexpected branch')
+    saved = root.with_name('saved-' + secrets.token_hex(4))
+    require(not saved.exists(), 'Archive path already exists')
+    git(MAIN, 'worktree', 'move', str(root), str(saved))
+    del state[n]
+    save(state, True)
+    print('Saved', entry['branch'], 'in', saved, flush=True)
+
+
+def recover_stopped(state, skip=None):
+    for n, entry in list(state.items()):
+        if n == skip or entry.get('phase') == 'review' or not entry.get('owner'):
+            continue
+        if list(editors(project(n))):
+            continue
+        if entry['owner'].get('thread') == os.environ.get('CODEX_THREAD_ID', ''):
+            continue
+        if owner_status(entry['owner']) != 'stopped':
+            continue
+        try:
+            park(state, n)
+        except (SystemExit, sp.CalledProcessError) as exc:
+            print('Cannot recover slot', n, exc, flush=True)
+
+
 def acquire(state, args):
     branch = 'codex/' + args.task
     require(re.fullmatch('[a-z0-9][a-z0-9-]{0,62}', args.task), 'Use a short lower-case slug')
+    recover_stopped(state)
     require(all(v['branch'] != branch for v in state.values()), 'Task already leased')
     limit, main = capacity()
     if len(state) >= limit:
-        args.wait_for = main
+        args.wait_for = list(main)
+        for n, entry in state.items():
+            running = list(editors(project(n)))
+            args.wait_for.extend(running)
         return False
     unmanaged = []
     for n in SLOTS:
@@ -221,7 +304,7 @@ def acquire(state, args):
             git(root, 'switch', '--no-guess', branch)
         else:
             git(root, 'switch', '--no-track', '-c', branch, args.start)
-        state[n] = dict(branch=branch, key=secrets.token_hex(12), files=[], phase='work')
+        state[n] = dict(branch=branch, key=secrets.token_hex(12), files=[], phase='work', owner=current_owner())
         save(state)
         print(n, project(n), state[n]['key'], flush=True)
         return True
@@ -318,13 +401,21 @@ def perform(state, args):
         print('Main PID:', [p.pid for p in main], 'Agent leases:', len(state), 'Limit:', limit)
         for n in SLOTS:
             entry = state.get(n, {})
-            print(n, project(n), [p.pid for p in editors(project(n))],
-                  {k:v for k,v in entry.items() if k != 'key'})
+            pids = [p.pid for p in editors(project(n))]
+            print(n, project(n), pids, {k:v for k,v in entry.items() if k not in ('key', 'owner')},
+                  'owner:', owner_status(entry.get('owner')) if entry else 'free')
+            if entry and not pids and not entry.get('owner'):
+                print('  Reserved without Editor. Only if the agent has stopped, run:',
+                      'python scripts/unity_pool.py recover', entry['branch'])
         return True
     if args.action == 'take':
         return acquire(state, args)
-    n = next((i for i,v in state.items() if v['key'] == args.key), None)
-    require(n, 'Unknown lease')
+    if args.action == 'recover':
+        n = next((i for i,v in state.items() if v['branch'] == args.branch), None)
+        require(n, 'Unknown branch')
+    else:
+        n = next((i for i,v in state.items() if v['key'] == args.key), None)
+        require(n, 'Unknown lease')
     root = checkout(n)
     entry = state[n]
     verify(n)
@@ -364,6 +455,7 @@ def perform(state, args):
             sp.run(['powershell.exe','-NoProfile','-Command',
                     f'if (!(Get-Process -Id {proc.pid}).CloseMainWindow()) {{exit 1}}'], check=True)
     elif args.action == 'integrate':
+        recover_stopped(state, skip=n)
         if any(v.get('integrating') for i,v in state.items() if i != n):
             return False
         clean(n)
@@ -378,6 +470,10 @@ def perform(state, args):
         entry.pop('integrating', None)
     elif args.action == 'tidy':
         clean(n)
+    elif args.action == 'recover':
+        require(owner_status(entry.get('owner')) != 'active', 'Agent still active')
+        park(state, n)
+        return True
     elif args.action == 'release':
         clean(n)
         git(root, 'switch', '--detach', 'HEAD')
@@ -391,6 +487,8 @@ def main():
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('status')
     sub.add_parser('memory')
+    recover = sub.add_parser('recover', help='Park an interrupted task after confirming its owner stopped')
+    recover.add_argument('branch', help='Exact branch from status, including codex/')
     take = sub.add_parser('take')
     take.add_argument('task')
     take.add_argument('--start', default='HEAD')
@@ -410,13 +508,19 @@ def main():
         args.start = git(MAIN, 'rev-parse', '--verify', '--end-of-options', args.start+'^{commit}')
     if args.action == 'memory':
         return memory()
+    waiting = False
     while True:
         with locked() as state:
             if perform(state, args):
                 return
+            # Codex task completion does not signal our Windows event.
+            watch = args.action in ('take', 'integrate') and any(
+                v.get('owner') for v in state.values())
             K.ResetEvent(changed)
-        print('Waiting for release...', flush=True)
-        wait_for_change(getattr(args, 'wait_for', []))
+        if not waiting:
+            print('Waiting for release...', flush=True)
+            waiting = True
+        wait_for_change(getattr(args, 'wait_for', []), 15000 if watch else _winapi.INFINITE)
 
 
 if __name__ == '__main__':

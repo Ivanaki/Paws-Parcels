@@ -39,6 +39,121 @@ class PoolTests(unittest.TestCase):
             self.assertEqual(self.state['3']['branch'], 'codex/three')
             self.assertFalse(self.perform('take', task='four'))
 
+    @patch.object(pool, 'editors', return_value=[])
+    def test_recover_interrupted_task(self, _):
+        root = pool.checkout('1')
+        root.mkdir()
+        (root/'unfinished').write_text('keep')
+        self.state['3'] = dict(key='3', branch='codex/three', files=[])
+        self.assertFalse(self.perform('take', task='four'))
+        def git(path, *args):
+            if args[:2] == ('worktree', 'move'):
+                Path(args[2]).rename(args[3])
+            else:
+                return 'codex/one'
+        with patch.object(pool, 'git', git), patch.object(pool, 'save') as save, patch('builtins.print'):
+            self.assertTrue(self.perform('recover', branch='codex/one'))
+            save.assert_called_once_with(self.state, True)
+            self.assertNotIn('1', self.state)
+            self.assertEqual(next(root.parent.rglob('unfinished')).read_text(), 'keep')
+            self.assertFalse(root.exists())
+            with patch.object(pool, 'git', return_value=''), patch.object(pool, 'clean'):
+                self.assertTrue(self.perform('take', task='four', start='HEAD', resume=False))
+
+    def test_recover_guards(self):
+        with patch.object(pool, 'editors', return_value=[object()]):
+            with self.assertRaisesRegex(SystemExit, 'Editor open'):
+                self.perform('recover', branch='codex/one')
+        with patch.object(pool, 'editors', return_value=[]):
+            lock = pool.project('1')/'Temp/UnityLockfile'
+            lock.parent.mkdir(parents=True)
+            lock.touch()
+            with self.assertRaisesRegex(SystemExit, 'UnityLockfile'):
+                self.perform('recover', branch='codex/one')
+            with self.assertRaisesRegex(SystemExit, 'Unexpected branch'):
+                self.perform('recover', branch='codex/two')
+            with self.assertRaisesRegex(SystemExit, 'Unknown branch'):
+                self.perform('recover', branch='codex/other')
+        self.assertEqual(len(self.state), 2)
+
+    def owner(self):
+        log = Path(self.temp.name)/'session.jsonl'
+        log.touch()
+        host = pool.psutil.Process()
+        owner = dict(thread='test', log=str(log), offset=0,
+                     pid=host.pid, started=host.create_time())
+        self.state['1']['owner'] = owner
+        return owner, log
+
+    def event(self, log, kind):
+        with log.open('a') as stream:
+            stream.write(pool.json.dumps(dict(type='event_msg', payload=dict(type=kind)))+'\n')
+
+    def test_owner_lifecycle(self):
+        owner, log = self.owner()
+        self.event(log, 'task_complete')
+        owner['offset'] = log.stat().st_size
+        self.assertEqual(pool.owner_status(owner), 'active')
+        self.event(log, 'turn_aborted')
+        self.assertEqual(pool.owner_status(owner), 'stopped')
+        self.event(log, 'task_started')
+        self.assertEqual(pool.owner_status(owner), 'active')
+        self.event(log, 'task_complete')
+        self.assertEqual(pool.owner_status(owner), 'stopped')
+        log.unlink()
+        self.assertEqual(pool.owner_status(owner), 'unknown')
+
+    def test_host_exit_and_pid_reuse(self):
+        owner, log = self.owner()
+        owner['started'] -= 1
+        self.assertEqual(pool.owner_status(owner), 'stopped')
+        with patch.object(pool.psutil, 'Process', side_effect=pool.psutil.NoSuchProcess(1)):
+            self.assertEqual(pool.owner_status(owner), 'stopped')
+        log.write_text('{"type":')
+        self.assertEqual(pool.owner_status(owner), 'unknown')
+
+    @patch.object(pool, 'editors', return_value=[])
+    def test_protected(self, editors):
+        owner, log = self.owner()
+        with patch.object(pool, 'park') as park:
+            pool.recover_stopped(self.state)
+            with self.assertRaisesRegex(SystemExit, 'Agent still active'):
+                self.perform('recover', branch='codex/one')
+            self.event(log, 'task_complete')
+            editors.return_value = [object()]
+            pool.recover_stopped(self.state)
+            editors.return_value = []
+            self.state['1']['phase'] = 'review'
+            pool.recover_stopped(self.state)
+            self.state['1']['phase'] = 'work'
+            with patch.dict(pool.os.environ, CODEX_THREAD_ID='test'):
+                pool.recover_stopped(self.state)
+            park.assert_not_called()
+
+    @patch.object(pool, 'editors', return_value=[])
+    def test_auto_before_capacity(self, _):
+        owner, log = self.owner()
+        self.state['3'] = dict(branch='codex/three', key='3')
+        args = argparse.Namespace(task='next', start='HEAD', resume=False)
+        self.assertFalse(pool.acquire(self.state, args))
+        self.event(log, 'turn_aborted')
+        root = pool.checkout('1')
+        root.mkdir()
+        (root/'unfinished').write_text('keep')
+        def git(path, *args):
+            if args[:2] == ('worktree', 'move'):
+                Path(args[2]).rename(args[3])
+            elif args[:2] == ('worktree', 'add'):
+                root.mkdir()
+            elif path == root and (root/'unfinished').exists():
+                return 'codex/one'
+            return ''
+        with patch.object(pool, 'git', git), patch.object(pool, 'save'), \
+                patch.object(pool, 'clean'), patch('builtins.print'):
+            self.assertTrue(pool.acquire(self.state, args))
+            self.assertEqual(self.state['1']['branch'], 'codex/next')
+            self.assertEqual(next(root.parent.glob('saved-*/unfinished')).read_text(), 'keep')
+
     def test_main_reopened(self):
         self.state['3'] = dict(key='3', files=[], branch='codex/three')
         with patch.object(pool, 'offline'), patch.object(pool, 'editors', return_value=[object()]), \
