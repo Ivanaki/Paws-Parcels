@@ -26148,6 +26148,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 05ccdbbb49824832a178c47d7c21f131, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MotorHome.Scripts.Zenject.CoreSceneInstaller
+  _musicTracks:
+  - {fileID: 8300000, guid: d3aece84805916e409f7d84a00be7ef2, type: 3}
+  - {fileID: 8300000, guid: 47deabc1ef4959c4591b701bf31ab8fa, type: 3}
+  - {fileID: 8300000, guid: c5d4e942f3ba2f444ae3c930be98e37d, type: 3}
+  - {fileID: 8300000, guid: 07e26468fd76db3458b44c2dde266146, type: 3}
+  - {fileID: 8300000, guid: 9c3de73fe1ebfb6438c59c29d8283f43, type: 3}
 --- !u!114 &351500887
 MonoBehaviour:
   m_ObjectHideFlags: 0

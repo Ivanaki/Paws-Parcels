@@ -131,6 +131,7 @@ GameObject:
   - component: {fileID: 272058837}
   - component: {fileID: 272058836}
   - component: {fileID: 272058835}
+  - component: {fileID: 272181600}
   m_Layer: 5
   m_Name: RawImage
   m_TagString: Untagged
@@ -165,7 +166,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 272058833}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: dba52d12c85a7c6469763e14518937e1, type: 3}
+  m_VideoClip: {fileID: 0}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
@@ -185,12 +186,26 @@ VideoPlayer:
   m_EnabledAudioTracks: 
   m_DirectAudioMutes: 
   m_ControlledAudioTrackCount: 0
-  m_PlayOnAwake: 1
+  m_PlayOnAwake: 0
   m_SkipOnDrop: 1
   m_Looping: 1
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
   m_VideoShaders: []
+--- !u!114 &272181600
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 272058833}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 893403ff2992486c928cc419dfdaa55f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _clip: {fileID: 32900000, guid: dba52d12c85a7c6469763e14518937e1, type: 3}
+  _webFile: LoadingScreenFullHD.mp4
 --- !u!114 &272058836
 MonoBehaviour:
   m_ObjectHideFlags: 0

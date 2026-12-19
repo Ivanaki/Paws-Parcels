@@ -114,7 +114,7 @@ namespace Saves
                     };
                 }
 
-                Debug.LogError("LoadError: file not found");
+                // A first launch has no settings file. Let the caller handle NotFound.
                 return new LoadCallback<T>
                 {
                     Value = default,

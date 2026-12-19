@@ -17,7 +17,7 @@ namespace Paws_Parcels.Scripts.Saves.States.EditorSettings
         [field: SerializeField] public float ItemMinHeight { get; private set; } = -10f;
         [field: SerializeField] public AudioClip ButtonHoverSound { get; private set; }
         [field: SerializeField] public AudioClip ButtonClickSound { get; private set; }
-        [field: SerializeField] public List<AudioClip> GameplayMusicTracks { get; private set; }
+
         [field: SerializeField] public List<AudioClip> MainMenuMusicTracks { get; private set; }
         [field: SerializeField] public List<HintData> Hints { get; private set; }
         

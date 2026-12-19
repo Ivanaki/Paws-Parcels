@@ -23,21 +23,48 @@ namespace Services
         public ReadOnlyReactiveProperty<Locale> CurrentLocale => _currentLocale;
         public Locale ActiveLocale => _currentLocale.CurrentValue ?? LocalizationSettings.SelectedLocale ?? BaseLocale;
         
-        public Locale BaseLocale { get; }
+        public Locale BaseLocale => GetLocaleOrException(BaseLocaleCode);
 
         private readonly ReactiveProperty<Locale> _currentLocale = new();
 
-        public LocalizationService()
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // The settings menu needs language names in both locales. Keep the text even
+        // when Localization releases its previous tables after a language switch.
+        private static readonly Dictionary<(string, Tables, string), string> WebStrings = new();
+
+        public static System.Collections.IEnumerator PreloadWebStrings(string savedLanguage)
         {
-            try
+            yield return LocalizationSettings.InitializationOperation;
+            var locales = LocalizationSettings.AvailableLocales;
+            if (!string.IsNullOrEmpty(savedLanguage) && locales.GetLocale(savedLanguage) is Locale savedLocale)
             {
-                BaseLocale = GetLocaleOrException(BaseLocaleCode);
-            }
-            catch
-            {
-                // ignored
+                LocalizationSettings.SelectedLocale = savedLocale;
+                yield return LocalizationSettings.InitializationOperation;
             }
 
+            foreach (var locale in locales.Locales)
+            {
+                foreach (Tables name in Enum.GetValues(typeof(Tables)))
+                {
+                    var operation = LocalizationSettings.StringDatabase.GetTableAsync(name.ToString(), locale);
+                    if (!operation.IsDone)
+                        yield return operation;
+
+                    if (operation.Result == null)
+                    {
+                        UnityEngine.Debug.LogError($"Missing localization table {name} for {locale.Identifier.Code}");
+                        continue;
+                    }
+
+                    foreach (var entry in operation.Result.Values)
+                        WebStrings[(locale.Identifier.Code, name, entry.Key)] = entry.LocalizedValue;
+                }
+            }
+        }
+#endif
+
+        public LocalizationService()
+        {
             LocalizationSettings.SelectedLocaleChanged += ChangeLocate;
         }
 
@@ -70,19 +97,7 @@ namespace Services
         
         public string GetCurrentLanguageStringOrDefault(string key, Tables tableName)
         {
-            if (string.IsNullOrEmpty(key))
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                return LocalizationSettings.StringDatabase.GetLocalizedString(tableName.ToString(), key, _currentLocale.CurrentValue);
-            }
-            catch
-            {
-                return string.Empty;
-            }
+            return GetLocalizedString(key, _currentLocale.CurrentValue, tableName);
         }
 
         public string GetLocalizedString(string key, Locale locale, Tables tableName)
@@ -92,6 +107,11 @@ namespace Services
                 return string.Empty;
             }
             
+#if UNITY_WEBGL && !UNITY_EDITOR
+            locale ??= ActiveLocale;
+            return locale != null && WebStrings.TryGetValue((locale.Identifier.Code, tableName, key), out var value)
+                ? value : string.Empty;
+#else
             try
             {
                 return LocalizationSettings.StringDatabase.GetLocalizedString(tableName.ToString(), key, locale);
@@ -100,6 +120,7 @@ namespace Services
             {
                 return string.Empty;
             }
+#endif
         }
 
         public void SetLanguage(string code)

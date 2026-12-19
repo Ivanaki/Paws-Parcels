@@ -25,6 +25,9 @@ namespace UI
         
         public void HideLoadingScreen()
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            ScreenVideo.ParcelsLoadingVideo(0);
+#endif
             _loadingScreen.SetActive(false);
         }
 

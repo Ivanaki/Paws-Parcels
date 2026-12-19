@@ -6,16 +6,16 @@ namespace Services.Music
 {
     public class GameplayMusicService : RandomPlaylistMusicService
     {
-        private readonly EditorDataService _editorDataService;
+        private readonly AudioClip[] _tracks;
 
         public GameplayMusicService(
             SettingsStateProvider settingsStateProvider,
-            EditorDataService editorDataService) : base(settingsStateProvider)
+            AudioClip[] tracks) : base(settingsStateProvider)
         {
-            _editorDataService = editorDataService;
+            _tracks = tracks;
         }
 
-        protected override IReadOnlyList<AudioClip> Tracks => _editorDataService.EditorSettings?.GameplayMusicTracks;
+        protected override IReadOnlyList<AudioClip> Tracks => _tracks;
         protected override string PlayerName => "[GAMEPLAY MUSIC]";
     }
 }
