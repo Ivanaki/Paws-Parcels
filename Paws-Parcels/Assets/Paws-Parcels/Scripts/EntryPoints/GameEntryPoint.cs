@@ -52,6 +52,11 @@ namespace Game.Root
 #if UNITY_WEBGL && !UNITY_EDITOR
         private IEnumerator StartWebGame()
         {
+            // Optional launch setting. Leave the default WebGL pacing untouched otherwise.
+            if (Uri.TryCreate(Application.absoluteURL, UriKind.Absolute, out var url) &&
+                Array.IndexOf(url.Query.TrimStart('?').Split('&'), "cap60") >= 0)
+                Application.targetFrameRate = 60;
+
             SceneManager.sceneLoaded += ConfigureWebTerrain;
             yield return Services.LocalizationService.PreloadWebStrings(_settingsStateProvider.SettingsProxy.LanguageCode.Value);
             RunGame();

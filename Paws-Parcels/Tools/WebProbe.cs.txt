@@ -1,0 +1,149 @@
+#if UNITY_WEBGL && !UNITY_EDITOR
+namespace ProfileStudy
+{
+    using System;
+    using System.Linq;
+    using System.Collections.Generic;
+    using UnityEngine;
+    using UnityEngine.LowLevel;
+    using UnityEngine.Profiling;
+    using UnityEngine.SceneManagement;
+    using UnityEngine.Rendering;
+    using UnityEngine.Experimental.Rendering;
+    using Object = UnityEngine.Object;
+
+    public class WebProbe : MonoBehaviour
+    {
+        class Stat
+        {
+            public string name;
+            // Heap deltas can include reclamation and are not GC Alloc.
+            public long start, alloc, bytes, total;
+            public int calls;
+            public void Begin()
+            {
+                alloc = GC.GetTotalMemory(false);
+                start = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
+
+            public void End()
+            {
+                total += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+                bytes += GC.GetTotalMemory(false) - alloc;
+                calls++;
+            }
+        }
+
+        static List<Stat> stats = new();
+        static PlayerLoopSystem Wrap(PlayerLoopSystem s)
+        {
+            if (s.subSystemList == null)
+                return s;
+            var list = new List<PlayerLoopSystem>();
+            foreach (var c in s.subSystemList)
+            {
+                if (c.type == null || c.subSystemList != null)
+                {
+                    list.Add(Wrap(c));
+                    continue;
+                }
+
+                var a = new Stat
+                {
+                    name = c.type.Name
+                };
+                stats.Add(a);
+                list.Add(new PlayerLoopSystem { type = typeof(WebProbe), updateDelegate = a.Begin });
+                list.Add(c);
+                list.Add(new PlayerLoopSystem { type = typeof(WebProbe), updateDelegate = a.End });
+            }
+
+            s.subSystemList = list.ToArray();
+            return s;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Init()
+        {
+            DontDestroyOnLoad(new GameObject("Probe").AddComponent<WebProbe>());
+            if (Application.absoluteURL.Contains("trace"))
+                PlayerLoop.SetPlayerLoop(Wrap(PlayerLoop.GetCurrentPlayerLoop()));
+        }
+
+        public static int items, spawns, destroys;
+        Unity.Profiling.ProfilerRecorder gc;
+        void OnEnable()
+        {
+            gc = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
+        }
+
+        void OnDisable()
+        {
+            gc.Dispose();
+        }
+
+        int last;
+        float t;
+        string scene = "";
+        void Update()
+        {
+            var now = SceneManager.GetActiveScene().name;
+            if (scene != now)
+            {
+                scene = now;
+                t = Time.realtimeSinceStartup;
+                last = 0;
+            }
+
+            int n = (int)((Time.realtimeSinceStartup - t) / 5);
+            if (n <= last)
+                return;
+            last = n;
+            Debug.Log("STAT " + items + " " + spawns + " " + destroys + " " + gc.Valid + " " + (gc.Valid ? gc.LastValue : -1));
+            Debug.Log("PROBE " + scene + " " + n + " " + Time.frameCount + " " + GC.GetTotalMemory(false) + " " + Profiler.GetTotalAllocatedMemoryLong() + " " + Application.targetFrameRate);
+            if (stats.Count == 0)
+                return;
+            var lines = stats.Where(a => a.calls > 0).Select(a => a.name + "," + a.calls + "," + (a.total * 1000000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("F1") + "," + a.bytes).ToArray();
+            Debug.Log("TIMES " + string.Join("|", lines));
+            if (n == 2)
+                Dump();
+            foreach (var a in stats)
+            {
+                a.calls = 0;
+                a.bytes = a.total = 0;
+            }
+        }
+
+        void Dump()
+        {
+            foreach (var c in Camera.allCameras)
+                Debug.Log("CAM " + c.name + " " + c.pixelWidth + "x" + c.pixelHeight + " " + c.farClipPlane + " " + c.useOcclusionCulling);
+            var bodies = FindObjectsByType<Rigidbody>(FindObjectsSortMode.None);
+            Debug.Log("BODY " + bodies.Length + " " + bodies.Count(x => x.IsSleeping()) + " " + bodies.Count(x => x.isKinematic));
+            var rs = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None);
+            if (Camera.allCamerasCount == 0) return;
+            var planes = GeometryUtility.CalculateFrustumPlanes(Camera.main ?? Camera.allCameras[0]);
+            Debug.Log("OUTSIDE " + rs.Count(r => r.enabled && r.shadowCastingMode != ShadowCastingMode.Off && !GeometryUtility.TestPlanesAABB(planes, r.bounds)));
+            Debug.Log("RENDER " + rs.Length + " " + rs.Count(r => r.isVisible) + " " + rs.Count(r => r.shadowCastingMode != ShadowCastingMode.Off) + " " + GraphicsSettings.useScriptableRenderPipelineBatching);
+            foreach (var g in rs.Where(r => r.sharedMaterial && r.isVisible).GroupBy(r => r.sharedMaterial).OrderByDescending(g => g.Count()).Take(20))
+                Debug.Log("VIS " + g.Key.name + " " + g.Count() + " " + g.Key.enableInstancing);
+            foreach (var g in rs.Where(r => r.sharedMaterial).GroupBy(r => r.sharedMaterial).OrderByDescending(g => g.Count()).Take(15))
+                Debug.Log("MAT " + g.Key.name + " " + g.Count() + " " + g.Key.enableInstancing);
+            var meshes = Resources.FindObjectsOfTypeAll<Mesh>();
+            Debug.Log("MESH " + meshes.Length + " " + meshes.Count(m => m.isReadable));
+            foreach (var m in meshes.OrderByDescending(x => x.vertexCount).Take(20))
+                Debug.Log("MODEL " + m.name + " " + m.vertexCount + " " + m.isReadable + " " + Profiler.GetRuntimeMemorySizeLong(m));
+            foreach (var c in Camera.allCameras)
+                Debug.Log("POST " + c.name + " " + c.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>()?.renderPostProcessing);
+            var tex = Resources.FindObjectsOfTypeAll<Texture2D>();
+            Debug.Log("TEX " + tex.Length + " " + tex.Count(m => m.isReadable));
+            foreach (var r in Resources.FindObjectsOfTypeAll<RenderTexture>().Where(r => r.IsCreated()))
+                Debug.Log("RT " + r.name + " " + r.width + " " + r.height + " " + r.graphicsFormat);
+            foreach (var a in Resources.FindObjectsOfTypeAll<Object>().Select(x => new { x, b = Profiler.GetRuntimeMemorySizeLong(x) }).OrderByDescending(a => a.b).Take(25))
+                Debug.Log("ALL " + a.x.name + " " + a.x.GetType().Name + " " + a.b);
+            foreach (var q in tex.Select(x => new { x, b = GraphicsFormatUtility.ComputeMipmapSize(x.width, x.height, x.graphicsFormat), p = Profiler.GetRuntimeMemorySizeLong(x) }).OrderByDescending(q => q.b).Take(40))
+                Debug.Log("RES " + q.x.name + " " + q.x.width + " " + q.x.height + " " + q.x.graphicsFormat + " " + q.x.mipmapCount + " " + q.x.isReadable + " " + q.b + " " + q.p);
+        }
+    }
+}
+#endif

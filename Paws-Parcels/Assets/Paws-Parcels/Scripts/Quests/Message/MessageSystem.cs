@@ -71,7 +71,12 @@ namespace Messages
 
         
         private readonly bool allowReceiveSameFrameAdded = true;
+#if UNITY_WEBGL && !UNITY_EDITOR && !DEVELOPMENT_BUILD
+        // Explicit sender and receiver tracing remains available.
+        private readonly bool debug = false;
+#else
         private readonly bool debug = true;
+#endif
         private readonly bool _allowExceptions = false;
         
         private readonly HashSet<GameObject> _sendersToLog = new();
