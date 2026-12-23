@@ -1,0 +1,177 @@
+﻿<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Журнал сеансов · Paws &amp; Parcels</title>
+<link rel="icon" href="/logo.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef3f1;color:#173946;font:16px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div{max-width:1120px;margin:auto;padding:0 24px}
+header{background:#183946;color:white;border-bottom:5px solid #ffbc57}
+header>div,.tools,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header>div{padding-block:18px}
+header img{width:88px;height:60px;object-fit:contain}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,4vw,32px);letter-spacing:-.03em}
+header a{color:#ffdc95;margin-left:auto}
+.tools{margin:28px 0 18px}
+button,select,input{font:inherit;color:inherit;padding:9px 13px;border:1px solid #afc4c6;border-radius:8px;background:white;max-width:100%}
+button,select,summary{cursor:pointer}
+button:hover,summary:hover{background:#fff5da}
+input{flex:1;min-width:170px}
+nav{gap:3px;background:#dce7e6;border-radius:10px;padding:3px}
+nav button{background:transparent;border:0;font-weight:600}
+[aria-pressed=true],[aria-pressed=true]:hover{background:#17665e;color:white}
+section{background:white;border-radius:12px;overflow:hidden;border:1px solid #d5e0df}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);background:#fff6e3;padding:22px 0;border-bottom:1px dashed #c7b995}
+#metrics div{padding:0 22px}
+strong{font-size:clamp(24px,4vw,34px);display:block;line-height:1.2}
+small,footer,#empty{color:#486570}
+.row{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr 1fr 1fr 16px;align-items:center;gap:12px;padding:16px 22px}
+.head{font-weight:600;font-size:14px;color:#496571}
+summary{list-style:none;border-top:1px solid #dde7e6}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"＋";font-weight:bold}
+[open] summary:after{content:"−"}
+[open] summary{background:#f0f8f6}
+.warn{color:#ad401a;font-weight:700}
+dl{margin:0;padding:16px 22px 24px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+dt{font-size:14px;color:#496571}
+dd{margin:0;overflow-wrap:anywhere}
+dl div:first-child{grid-column:1/-1}
+footer{margin:16px 0 40px;font-size:14px}
+footer p{flex:1;min-width:180px}
+#empty{text-align:center;padding:32px}
+#more{margin:16px}
+[hidden]{display:none}
+@media(max-width:760px){
+ main,header>div{padding-inline:12px}
+ header img{width:62px}
+ .tools{gap:8px;margin:16px 0}
+ .head{display:none}
+ #metrics,dl{grid-template-columns:1fr 1fr;row-gap:16px}
+ #metrics div{padding:0 12px;font-size:14px}
+ summary.row{grid-template-columns:1.15fr 1fr 1fr;gap:10px;padding:14px;position:relative;font-size:14px}
+ summary:after{position:absolute;right:9px;top:14px}
+ summary span:before{content:attr(data-label);display:block;color:#496571;font-weight:400;font-size:12px}
+ dl{padding:14px}
+}
+</style>
+<header><div><img src="/logo.png" alt="Paws &amp; Parcels"><h1>Журнал сеансов</h1><a href="/">В игру</a></div></header>
+<main>
+<div class="tools">
+<nav aria-label="Этап"><button value="all" aria-pressed="true">Все</button><button value="play" aria-pressed="false">Игра</button><button value="menu" aria-pressed="false">Меню</button></nav>
+<select id="days" aria-label="Период"><option value="1">За сутки</option><option value="7">За 7 дней</option><option value="30" selected>За 30 дней</option></select>
+<input type="search" id="search" aria-label="Поиск" placeholder="Видеокарта, ОС, браузер или ID">
+<button id="download">Скачать JSON</button>
+</div>
+<section>
+<div id="metrics"></div>
+<div class="row head"><span>Начало*</span><span>Этап</span><span>Длительность</span><span>Средний FPS</span><span>Пик, МиБ</span><span>Кадры ≥100 мс</span></div>
+<div id="rows"></div>
+<p id="empty">Загружаем отчёты…</p>
+<button id="more" hidden>Ещё 50 строк</button>
+</section>
+<footer><p>* Время первого отчёта по местным часам. Нажмите на строку, чтобы увидеть устройство и время кадра. Память учитывает только WebAssembly.</p><span id="status" role="status"></span><button id="refresh">Обновить</button></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const number = n => n.toLocaleString('ru-RU', {maximumFractionDigits:1});
+const stamp = date => new Date(date).toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const duration = ms => Math.floor(ms/60000) + ':' + String(Math.floor(ms/1000)%60).padStart(2,'0');
+const key = r => r.id + '/' + r.segment;
+let data = [], filtered = [], stage = 'all', limit = 50;
+function add(parent, tag, value) {
+  const node = document.createElement(tag);
+  node.textContent = value;
+  parent.append(node);
+  return node;
+}
+function render() {
+  const cutoff = Date.now() - Number($('days').value)*86400000;
+  const query = $('search').value.toLowerCase().trim();
+  filtered = data.filter(r => Date.parse(r.received) >= cutoff &&
+    (stage === 'all' || (r.segment > 1 ? 'play' : 'menu') === stage) &&
+    [r.gpu,r.os,r.browser,r.id].join(' ').toLowerCase().includes(query));
+  const sum = field => filtered.reduce((total,r) => total + r[field],0);
+  const ms = sum('durationMs');
+  $('metrics').replaceChildren();
+  for (const [label,value] of [
+    ['Сеансы', new Set(filtered.map(r => r.id)).size],
+    ['Средний FPS',ms ? number(sum('frames')*1000/ms) : '—'],
+    ['Пик памяти, МиБ',filtered.reduce((peak,r) => Math.max(peak,r.peakHeapMB),0) || '—'],
+    ['Кадры ≥100 мс',sum('stalls100')]
+  ]) {
+    const item = add($('metrics'),'div','');
+    add(item,'strong',value);
+    add(item,'span',label);
+  }
+  const expanded = new Set([...document.querySelectorAll('details[open]')].map(d => d.id));
+  const rows = $('rows');
+  rows.replaceChildren();
+  for (const r of filtered.slice(0,limit)) {
+    const details = add(rows,'details','');
+    details.id = key(r);
+    details.open = expanded.has(details.id);
+    const line = add(details,'summary','');
+    line.className = 'row';
+    const values = [stamp(r.received),r.segment > 1 ? 'Игра · '+r.segment : 'Меню',duration(r.durationMs),number(r.fps),r.peakHeapMB || '—',r.stalls100];
+    values.forEach((value,i) => {
+      const cell = add(line,'span',value);
+      cell.dataset.label = document.querySelector('.head').children[i].textContent;
+      if ((i===3 && r.fps<30) || (i===5 && value>0)) cell.className='warn';
+    });
+    const dl = add(details,'dl','');
+    for (const [label,value] of [
+      ['Видеокарта',r.gpu],['Система',r.os+' · '+r.browser],['Потоки CPU',r.threads],
+      ['ОЗУ по данным браузера',r.ramGB && r.ramGB+' ГБ'],['Разрешение',r.width && r.width+' × '+r.height],
+      ['Запуск Unity',number(r.startupMs/1000)+' с'],['Версия',r.version],
+      ['Самый долгий кадр',number(r.maxMs)+' мс'],['Худший P99 за интервал',number(r.worstP99)+' мс'],
+      ['Кадры ≥50 мс',String(r.slow50)],['ID сеанса',r.id]
+    ]) {
+      const field = add(dl,'div','');
+      add(field,'dt',label);
+      add(field,'dd',value && value!=='unknown' ? value : 'Нет данных');
+    }
+  }
+  $('empty').hidden = filtered.length>0;
+  $('empty').textContent = data.length ? 'По этим условиям сеансов нет' : 'Пока нет отчётов';
+  $('more').hidden = filtered.length<=limit;
+  $('download').disabled = !filtered.length;
+}
+async function refresh() {
+  if ($('refresh').disabled) return;
+  $('refresh').disabled = true;
+  try {
+    const response = await fetch('summary.ndjson',{cache:'no-store'});
+    if (!response.ok) throw Error();
+    const text = await response.text();
+    data = text.trim().split('\n').filter(Boolean).map(line=>JSON.parse(line)).sort((a,b)=>b.received.localeCompare(a.received));
+    render();
+    $('status').textContent = 'Проверено в '+new Date().toLocaleTimeString('ru-RU');
+  } catch {
+    $('status').textContent = 'Не удалось обновить отчёты';
+    if (!data.length) $('empty').textContent = 'Проверьте доступ и повторите загрузку';
+  } finally { $('refresh').disabled = false; }
+}
+document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
+  stage = button.value;
+  for (const b of button.parentElement.children) b.setAttribute('aria-pressed',String(b===button));
+  limit=50;
+  render();
+});
+$('search').oninput = $('days').onchange = () => {limit=50; render();};
+$('more').onclick = () => {limit+=50; render();};
+$('refresh').onclick = refresh;
+$('download').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(filtered,null,2)],{type:'application/json'}));
+  link.download = 'paws-sessions.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+refresh();
+setInterval(()=>{if (!document.hidden) refresh();},30000);
+</script>
+</html>

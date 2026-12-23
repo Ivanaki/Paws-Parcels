@@ -1,11 +1,4 @@
 (() => {
-  const share = document.querySelector('#share');
-  const preference = 'parcels.sharePerformance';
-  try { share.checked = localStorage.getItem(preference) === 'yes'; } catch {}
-  share.onchange = () => {
-    try { localStorage.setItem(preference, share.checked ? 'yes' : 'no'); } catch {}
-  };
-
   function deviceInfo(canvas) {
     let gpu = 'unknown';
     try {
@@ -31,15 +24,14 @@
     const output = document.querySelector('#fps');
     const heapMiB = () => Math.round((module.HEAPU8?.byteLength || 0) / 1048576);
     const startupMs = Math.round(performance.now());
-    const createSession = () => ({
+    const session = {
       id: Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join(''),
       version, startupMs, ...deviceInfo(canvas)
-    });
-    let session = share.checked && createSession();
+    };
     let segment = 0, sequence = 0, last = 0, elapsed = 0, count = 0, frames = [];
     let visible = true, windowStart = 0;
     function flush() {
-      if (!session || !frames.length) return;
+      if (!frames.length) return;
       const sorted = frames.sort((a, b) => a - b);
       frames = [];
       const percentile = p => Math.round(sorted[Math.ceil(sorted.length * p) - 1] * 10) / 10;
@@ -61,17 +53,9 @@
       output.hidden = true;
       flush();
     }
-    share.addEventListener('change', () => {
-      frames = [];
-      session = share.checked && createSession();
-      sequence = 0;
-      reset();
-      canvas.focus();
-    });
     new MutationObserver(() => {
       reset();
       if (video.hidden) segment++;
-      share.parentElement.hidden = !video.hidden || segment > 1;
     }).observe(video, { attributes: true, attributeFilter: ['hidden'] });
     document.addEventListener('visibilitychange', reset);
     window.addEventListener('pagehide', reset);
@@ -97,7 +81,7 @@
       if (delta <= 0) return;
       elapsed += delta;
       count++;
-      if (session) frames.push(delta);
+      frames.push(delta);
       if (elapsed >= 500) {
         const memory = heapMiB();
         output.textContent = Math.round(count * 1000 / elapsed) + ' FPS' +
@@ -105,7 +89,7 @@
         output.hidden = !visible;
         elapsed = count = 0;
       }
-      if (session && (frames.length >= 10000 || now - windowStart >= 15000)) {
+      if (frames.length >= 10000 || now - windowStart >= 15000) {
         flush();
         windowStart = now;
       }

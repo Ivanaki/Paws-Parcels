@@ -60,6 +60,8 @@ async function summary() {
     }
     const s = sessions.get(key);
     for (const key of ['frames', 'durationMs', 'slow50', 'stalls100']) s[key] += row[key];
+    s.width = row.width;
+    s.height = row.height;
     s.worstP99 = Math.max(s.worstP99, row.p99);
     s.maxMs = Math.max(s.maxMs, row.maxMs);
     s.peakHeapMB = Math.max(s.peakHeapMB, row.heapMB);
