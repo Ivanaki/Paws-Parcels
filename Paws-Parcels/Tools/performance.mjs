@@ -13,7 +13,9 @@ function valid(data) {
   return data && /^[a-f0-9]{32}$/.test(data.id) && typeof data.id === 'string'
     && ['gpu', 'os', 'browser', 'version'].every(k => typeof data[k] === 'string'
       && data[k].length <= 200 && !/[\x00-\x1f]/.test(data[k]))
-    && Object.keys(data).length === numbers.length + 5
+    && (!Object.hasOwn(data, 'cpuArch') ||
+      (typeof data.cpuArch === 'string' && /^[a-z0-9_-]{1,27}$/i.test(data.cpuArch)))
+    && Object.keys(data).length === numbers.length + 5 + Number(Object.hasOwn(data, 'cpuArch'))
     && numbers.every(k => Number.isFinite(data[k]) && data[k] >= 0 && data[k] < 1e9)
     && data.durationMs > 0 && data.frames > 0 && data.frames <= 10000
     && data.stalls100 <= data.slow50 && data.slow50 <= data.frames
@@ -48,6 +50,15 @@ export async function collect(req, res) {
   }
 }
 
+// Only use explicit CPU/SoC names. A GPU family or thread count cannot identify a CPU.
+export function cpuModel(renderer) {
+  const name = renderer.replace(/\((?:R|TM)\)/gi, '').replace(/\s+/g, ' ');
+  const match = name.match(/\bApple M\d+(?: (?:Pro|Max|Ultra))?\b/i)
+    || name.match(/\bAMD Ryzen [3579] (?:PRO )?\d{4}[A-Z0-9]*\b/i)
+    || name.match(/\bIntel Core (?:i[3579]-\d{4,5}[A-Z0-9]*|Ultra [579] \d{3}[A-Z0-9]*)\b/i);
+  return match?.[0] || null;
+}
+
 async function summary() {
   const sessions = new Map();
   for await (const line of createInterface({ input: createReadStream(file) })) {
@@ -55,11 +66,12 @@ async function summary() {
     const key = row.id + '/' + row.segment;
     if (!sessions.has(key)) {
       const { id, received, version, os, browser, gpu, threads, ramGB, startupMs } = row;
-      sessions.set(key, { id, segment: row.segment, received, version, os, browser, gpu, threads, ramGB, startupMs,
+      sessions.set(key, { id, cpuModel: cpuModel(gpu), segment: row.segment, received, version, os, browser, gpu, threads, ramGB, startupMs,
         frames: 0, durationMs: 0, slow50: 0, stalls100: 0, worstP99: 0, maxMs: 0, peakHeapMB: 0 });
     }
     const s = sessions.get(key);
     for (const key of ['frames', 'durationMs', 'slow50', 'stalls100']) s[key] += row[key];
+    if (row.cpuArch) s.cpuArch = row.cpuArch;
     s.width = row.width;
     s.height = row.height;
     s.worstP99 = Math.max(s.worstP99, row.p99);

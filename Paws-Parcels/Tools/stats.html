@@ -63,7 +63,7 @@ footer p{flex:1;min-width:180px}
 <div class="tools">
 <nav aria-label="Этап"><button value="all" aria-pressed="true">Все</button><button value="play" aria-pressed="false">Игра</button><button value="menu" aria-pressed="false">Меню</button></nav>
 <select id="days" aria-label="Период"><option value="1">За сутки</option><option value="7">За 7 дней</option><option value="30" selected>За 30 дней</option></select>
-<input type="search" id="search" aria-label="Поиск" placeholder="Видеокарта, ОС, браузер или ID">
+<input type="search" id="search" aria-label="Поиск" placeholder="CPU, видеокарта, ОС или ID">
 <button id="download">Скачать JSON</button>
 </div>
 <section>
@@ -93,7 +93,7 @@ function render() {
   const query = $('search').value.toLowerCase().trim();
   filtered = data.filter(r => Date.parse(r.received) >= cutoff &&
     (stage === 'all' || (r.segment > 1 ? 'play' : 'menu') === stage) &&
-    [r.gpu,r.os,r.browser,r.id].join(' ').toLowerCase().includes(query));
+    [r.cpuModel,r.cpuArch,r.gpu,r.os,r.browser,r.id].join(' ').toLowerCase().includes(query));
   const sum = field => filtered.reduce((total,r) => total + r[field],0);
   const ms = sum('durationMs');
   $('metrics').replaceChildren();
@@ -124,7 +124,8 @@ function render() {
     });
     const dl = add(details,'dl','');
     for (const [label,value] of [
-      ['Видеокарта',r.gpu],['Система',r.os+' · '+r.browser],['Потоки CPU',r.threads],
+      ['Видеокарта',r.gpu],['Система',r.os+' · '+r.browser],['Процессор / чип',r.cpuModel || 'Модель недоступна'],
+      ['Архитектура платформы',r.cpuArch],['Потоки CPU',r.threads],
       ['ОЗУ по данным браузера',r.ramGB && r.ramGB+' ГБ'],['Разрешение',r.width && r.width+' × '+r.height],
       ['Запуск Unity',number(r.startupMs/1000)+' с'],['Версия',r.version],
       ['Самый долгий кадр',number(r.maxMs)+' мс'],['Худший P99 за интервал',number(r.worstP99)+' мс'],

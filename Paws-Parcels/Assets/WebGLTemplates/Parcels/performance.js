@@ -28,6 +28,13 @@
       id: Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join(''),
       version, startupMs, ...deviceInfo(canvas)
     };
+    // Client hints describe the platform. The "model" hint names a phone, not its CPU.
+    navigator.userAgentData?.getHighEntropyValues?.(['architecture', 'bitness'])
+      .then(({ architecture, bitness }) => {
+        if (/^[a-z0-9_-]{1,24}$/i.test(architecture || '')) {
+          session.cpuArch = architecture + (['32', '64'].includes(bitness) ? '-' + bitness : '');
+        }
+      }).catch(() => {});
     let segment = 0, sequence = 0, last = 0, elapsed = 0, count = 0, frames = [];
     let visible = true, windowStart = 0;
     function flush() {
