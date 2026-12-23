@@ -29,6 +29,7 @@
     const canvas = document.querySelector('#game');
     const video = document.querySelector('#loading-video');
     const output = document.querySelector('#fps');
+    const heapMiB = () => Math.round((module.HEAPU8?.byteLength || 0) / 1048576);
     const startupMs = Math.round(performance.now());
     const createSession = () => ({
       id: Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join(''),
@@ -48,7 +49,7 @@
         p95: percentile(.95), p99: percentile(.99), maxMs: percentile(1),
         slow50: sorted.filter(ms => ms >= 50).length,
         stalls100: sorted.filter(ms => ms >= 100).length,
-        heapMB: Math.round((module.HEAPU8?.byteLength || 0) / 1048576)
+        heapMB: heapMiB()
       };
       fetch('/api/game-performance', {
         method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
@@ -98,7 +99,9 @@
       count++;
       if (session) frames.push(delta);
       if (elapsed >= 500) {
-        output.textContent = Math.round(count * 1000 / elapsed) + ' FPS';
+        const memory = heapMiB();
+        output.textContent = Math.round(count * 1000 / elapsed) + ' FPS' +
+          (memory ? ' · ' + memory + ' MiB' : '');
         output.hidden = !visible;
         elapsed = count = 0;
       }
