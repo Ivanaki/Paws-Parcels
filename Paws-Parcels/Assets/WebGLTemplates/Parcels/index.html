@@ -13,6 +13,11 @@
     section { position: absolute; text-align: center; width: min(80vw, 420px); }
     img { display: block; margin: auto auto 24px; width: 75%; max-height: 45vh; object-fit: contain; }
     progress { width: 80%; accent-color: #ffb84c; }
+    #fps { position: fixed; top: 8px; right: 8px; padding: 4px 8px; border-radius: 6px;
+      background: #10232ee0; color: #fff3dc; font: bold 13px monospace; pointer-events: none; }
+    #diagnostics { position: fixed; bottom: 8px; max-width: 90vw; padding: 6px 10px;
+      background: #10232ee0; border-radius: 6px; font-size: 13px; cursor: pointer; }
+    #diagnostics input { accent-color: #ffb84c; }
   </style>
 </head>
 <body>
@@ -24,6 +29,9 @@
       <img src="logo.png" alt="Paws &amp; Parcels">
       <progress max="1" value="0" aria-label="Loading"></progress>
     </section>
+    <label id="diagnostics"><input type="checkbox" id="share">
+        Share FPS, load time and device specs to help improve performance</label>
+    <output id="fps" aria-live="off" hidden></output>
   </main>
   <script>
     const canvas = document.querySelector("canvas");
@@ -36,6 +44,7 @@
         : "Could not load the game. Reload the page or try a browser with WebGL 2 enabled.";
     }
   </script>
+  <script src="performance.js"></script>
   <script src="Build/{{{ LOADER_FILENAME }}}" onerror="showError(event)"></script>
   <script>
     if (typeof createUnityInstance === "function") {
@@ -73,6 +82,11 @@
         }
         panel.hidden = true;
         canvas.focus();
+        try {
+          window.startPerformanceMonitor?.(instance.Module, {{{ JSON.stringify(PRODUCT_VERSION) }}});
+        } catch (error) {
+          console.warn("FPS monitor unavailable", error);
+        }
       }).catch(showError);
     }
   </script>

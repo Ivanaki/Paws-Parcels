@@ -1,4 +1,5 @@
 // Local preview for the WebGL build, including native Brotli and MP4 seeking.
+import { collect } from './performance.mjs';
 import { createServer } from 'node:http';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { extname, resolve } from 'node:path';
@@ -19,6 +20,7 @@ ${guard}
 </script>`;
 
 createServer((req, res) => {
+  if (req.url === '/api/game-performance') return collect(req, res);
   if (!['GET', 'HEAD'].includes(req.method)) return res.writeHead(405).end();
   let path;
   try {
